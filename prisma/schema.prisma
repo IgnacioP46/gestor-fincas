@@ -1,0 +1,128 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OWNER
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+}
+
+enum Visibility {
+  ADMIN_ONLY
+  UNIT
+  COMMUNITY
+}
+
+enum DocCategory {
+  ACCOUNTS
+  MINUTES
+  BYLAWS
+  CONTRACT
+  LAW
+  INCIDENT
+  OTHER
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(OWNER)
+  status       UserStatus @default(PENDING)
+  ownerId      String?    @unique
+  owner        Owner?     @relation(fields: [ownerId], references: [id])
+   requestedUnitId String?
+  requestedUnit   Unit?   @relation("RequestedUnit", fields: [requestedUnitId], references: [id], onDelete: SetNull)
+  documents    Document[]
+  createdAt    DateTime   @default(now())
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  code        String   @unique            // código ID de la comunidad
+  name        String
+  cif         String   @unique
+  street      String
+  number      String
+  postalCode  String
+  presidentId     String?
+  vicePresidentId String?
+    president       Owner? @relation("President", fields: [presidentId], references: [id], onDelete: SetNull)
+  vicePresident   Owner? @relation("VicePresident", fields: [vicePresidentId], references: [id], onDelete: SetNull)
+  units       Unit[]
+  documents   Document[]
+  createdAt   DateTime @default(now())
+}
+
+model Unit {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  floor       String                       // "2"
+  door        String                       // "B"
+  coefficient Decimal   @db.Decimal(7, 4)
+  ownerId     String?
+    owner       Owner?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+    requestedBy User[] @relation("RequestedUnit")
+  tenant      Tenant?
+  documents   Document[]
+  @@unique([communityId, floor, door])
+}
+
+model Owner {
+  id        String  @id @default(cuid())
+  code      String  @unique               // ID de propietario
+  firstName String
+  lastName  String
+  dni       String  @unique
+  email     String?
+  phone     String?
+  iban      String?                       // cifrar en la app
+  units     Unit[]
+  user      User?
+  presidentOf     Community[] @relation("President")
+  vicePresidentOf Community[] @relation("VicePresident")
+}
+
+model Tenant {
+  id        String @id @default(cuid())
+  unitId    String @unique
+  unit      Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  firstName String
+  lastName  String
+  dni       String?
+  email     String?
+  phone     String?
+}
+
+model Document {
+  id           String      @id @default(cuid())
+  communityId  String
+  community    Community   @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  unitId       String?                    // solo si es de un piso concreto
+   unit         Unit?       @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  category     DocCategory
+  title        String
+  storagePath  String                     // ruta interna, nunca pública
+  mimeType     String
+  visibility   Visibility  @default(ADMIN_ONLY)
+  uploadedById String
+  uploadedBy   User        @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime    @default(now())
+}
