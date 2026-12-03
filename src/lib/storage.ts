@@ -1,0 +1,8 @@
+import path from "path";
+
+export const STORAGE_DIR = path.join(process.cwd(), "storage", "documents");
+
+// storagePath es siempre un nombre generado por nosotros (uuid.ext)
+export function filePathFor(storagePath: string) {
+  return path.join(STORAGE_DIR, path.basename(storagePath));
+}

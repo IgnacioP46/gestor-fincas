@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/guards";
-import { encrypt } from "@/lib/crypto";
+import { encrypt, normalizeDni } from "@/lib/crypto";
 
 const email = z.string().trim().email("Email no válido").or(z.literal(""));
 
@@ -22,12 +22,10 @@ const unitSchema = z
         (n) => Number.isFinite(n) && n > 0 && n <= 100,
         "Coeficiente no válido (entre 0 y 100)",
       ),
-    firstName: z.string().trim().min(1, "Nombre del propietario obligatorio"),
-    lastName: z
-      .string()
-      .trim()
-      .min(1, "Apellidos del propietario obligatorios"),
-    dni: z.string().trim().toUpperCase().min(8, "DNI no válido").max(12),
+    ownerId: z.string().trim(),
+    firstName: z.string().trim(),
+    lastName: z.string().trim(),
+    dni: z.string().trim().toUpperCase(),
     email,
     phone: z.string().trim(),
     iban: z
@@ -49,25 +47,39 @@ const unitSchema = z
 
 type UnitInput = z.infer<typeof unitSchema>;
 
+class UserError extends Error {}
+
 async function nextOwnerCode(tx: Prisma.TransactionClient) {
   const last = await tx.owner.findFirst({ orderBy: { code: "desc" } });
   const n = last ? parseInt(last.code.replace("P-", ""), 10) + 1 : 1;
   return `P-${String(n).padStart(4, "0")}`;
 }
 
-async function saveOwner(tx: Prisma.TransactionClient, d: UnitInput) {
+async function resolveOwner(
+  tx: Prisma.TransactionClient,
+  d: UnitInput,
+  currentOwnerId?: string | null,
+) {
+  // Eligió otro propietario existente: solo se vincula, no se tocan sus datos
+  if (d.ownerId && d.ownerId !== currentOwnerId) {
+    const o = await tx.owner.findUnique({ where: { id: d.ownerId } });
+    if (!o) throw new UserError("Propietario no válido");
+    return o;
+  }
+
+  if (!d.firstName || !d.lastName || normalizeDni(d.dni).length < 8) {
+    throw new UserError("Rellena nombre, apellidos y DNI del propietario");
+  }
   const data = {
     firstName: d.firstName,
     lastName: d.lastName,
     email: d.email || null,
     phone: d.phone || null,
     iban: d.iban ? encrypt(d.iban) : null,
+    dni: encrypt(normalizeDni(d.dni)),
   };
-  const existing = await tx.owner.findUnique({ where: { dni: d.dni } });
-  if (existing) return tx.owner.update({ where: { id: existing.id }, data });
-  return tx.owner.create({
-    data: { ...data, dni: d.dni, code: await nextOwnerCode(tx) },
-  });
+  if (d.ownerId) return tx.owner.update({ where: { id: d.ownerId }, data });
+  return tx.owner.create({ data: { ...data, code: await nextOwnerCode(tx) } });
 }
 
 async function saveTenant(
@@ -82,7 +94,7 @@ async function saveTenant(
   const data = {
     firstName: d.tenantFirstName,
     lastName: d.tenantLastName,
-    dni: d.tenantDni || null,
+    dni: d.tenantDni ? encrypt(normalizeDni(d.tenantDni)) : null,
     email: d.tenantEmail || null,
     phone: d.tenantPhone || null,
   };
@@ -116,7 +128,7 @@ export async function createUnit(communityId: string, formData: FormData) {
   let error: string | null = null;
   try {
     await prisma.$transaction(async (tx) => {
-      const owner = await saveOwner(tx, d);
+      const owner = await resolveOwner(tx, d);
       const unit = await tx.unit.create({
         data: {
           communityId,
@@ -129,7 +141,8 @@ export async function createUnit(communityId: string, formData: FormData) {
       await saveTenant(tx, unit.id, d);
     });
   } catch (e) {
-    if (isUnique(e))
+    if (e instanceof UserError) error = e.message;
+    else if (isUnique(e))
       error = "Ya existe un piso con esa planta y puerta en esta comunidad";
     else throw e;
   }
@@ -154,10 +167,15 @@ export async function updateUnit(
     );
   const d = parsed.data;
 
+  const current = await prisma.unit.findFirst({
+    where: { id: unitId, communityId },
+    select: { ownerId: true },
+  });
+
   let error: string | null = null;
   try {
     await prisma.$transaction(async (tx) => {
-      const owner = await saveOwner(tx, d);
+      const owner = await resolveOwner(tx, d, current?.ownerId);
       await tx.unit.update({
         where: { id: unitId, communityId },
         data: {
@@ -170,7 +188,8 @@ export async function updateUnit(
       await saveTenant(tx, unitId, d);
     });
   } catch (e) {
-    if (isUnique(e))
+    if (e instanceof UserError) error = e.message;
+    else if (isUnique(e))
       error = "Ya existe un piso con esa planta y puerta en esta comunidad";
     else throw e;
   }

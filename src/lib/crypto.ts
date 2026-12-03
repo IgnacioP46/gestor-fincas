@@ -27,3 +27,31 @@ export function decrypt(payload: string) {
     "utf8",
   );
 }
+
+const MAGIC = Buffer.from("FNC1"); // marca de archivo cifrado
+
+export function encryptBuffer(data: Buffer): Buffer {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getKey(), iv);
+  const enc = Buffer.concat([cipher.update(data), cipher.final()]);
+  return Buffer.concat([MAGIC, iv, cipher.getAuthTag(), enc]);
+}
+
+export function decryptBuffer(payload: Buffer): Buffer {
+  // Archivos antiguos, subidos antes del cifrado: se devuelven tal cual
+  if (!payload.subarray(0, 4).equals(MAGIC)) return payload;
+
+  const iv = payload.subarray(4, 16);
+  const tag = payload.subarray(16, 32);
+  const enc = payload.subarray(32);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", getKey(), iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(enc), decipher.final()]);
+}
+export function normalizeDni(s: string) {
+  return s.replace(/[\s-]/g, "").toUpperCase();
+}
+
+export function isEncrypted(value: string) {
+  return value.split(".").length === 3;
+}

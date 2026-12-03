@@ -46,10 +46,22 @@ export default async function CommunityPage({
       </Link>
       <div>
         <h1 className="text-xl font-semibold">{community.name}</h1>
+        <Link
+          href={`/admin/communities/${community.id}/documents`}
+          className="text-sm underline"
+        >
+          Gestionar documentos →
+        </Link>
         <p className="text-sm text-gray-500">
           {community.units.length} pisos · {community._count.documents}{" "}
           documentos
         </p>
+        <Link
+          href={`/admin/communities/${community.id}/accounts`}
+          className="text-sm underline ml-4"
+        >
+          Gestionar cuentas →
+        </Link>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}

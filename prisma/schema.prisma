@@ -65,9 +65,10 @@ model Community {
   vicePresidentId String?
     president       Owner? @relation("President", fields: [presidentId], references: [id], onDelete: SetNull)
   vicePresident   Owner? @relation("VicePresident", fields: [vicePresidentId], references: [id], onDelete: SetNull)
-  units       Unit[]
-  documents   Document[]
-  createdAt   DateTime @default(now())
+  units         Unit[]
+  documents     Document[]
+  accountSheets AccountSheet[]
+  createdAt     DateTime @default(now())
 }
 
 model Unit {
@@ -81,7 +82,8 @@ model Unit {
     owner       Owner?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
     requestedBy User[] @relation("RequestedUnit")
   tenant      Tenant?
-  documents   Document[]
+  documents     Document[]
+  accountSheets AccountSheet[]
   @@unique([communityId, floor, door])
 }
 
@@ -90,7 +92,7 @@ model Owner {
   code      String  @unique               // ID de propietario
   firstName String
   lastName  String
-  dni       String  @unique
+  dni       String 
   email     String?
   phone     String?
   iban      String?                       // cifrar en la app
@@ -118,11 +120,28 @@ model Document {
   unitId       String?                    // solo si es de un piso concreto
    unit         Unit?       @relation(fields: [unitId], references: [id], onDelete: Cascade)
   category     DocCategory
-  title        String
+    title        String
+  originalName String
+  size         Int
   storagePath  String                     // ruta interna, nunca pública
   mimeType     String
   visibility   Visibility  @default(ADMIN_ONLY)
   uploadedById String
   uploadedBy   User        @relation(fields: [uploadedById], references: [id])
   createdAt    DateTime    @default(now())
+}
+
+model AccountSheet {
+  id          String     @id @default(cuid())
+  communityId String
+  community   Community  @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  unitId      String?
+  unit        Unit?      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title       String
+  year        Int?
+  visibility  Visibility @default(ADMIN_ONLY)
+  columns     Json
+  rows        Json
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 }

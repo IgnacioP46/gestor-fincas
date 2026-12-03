@@ -6,6 +6,15 @@ import ConfirmButton from "@/components/ConfirmButton";
 import UnitForm from "../UnitForm";
 import { updateUnit, deleteUnit } from "../actions";
 
+function safeDecrypt(v?: string | null) {
+  if (!v) return "";
+  try {
+    return decrypt(v);
+  } catch {
+    return "";
+  }
+}
+
 export default async function UnitPage({
   params,
   searchParams,
@@ -22,27 +31,31 @@ export default async function UnitPage({
   });
   if (!unit) notFound();
 
-  let iban = "";
-  try {
-    if (unit.owner?.iban) iban = decrypt(unit.owner.iban);
-  } catch {
-    iban = "";
-  }
+  const ownerRows = await prisma.owner.findMany({
+    orderBy: { code: "asc" },
+    select: { id: true, code: true, firstName: true, lastName: true },
+  });
+  const owners = ownerRows.map((o) => ({
+    id: o.id,
+    label: `${o.code} · ${o.firstName} ${o.lastName}`,
+  }));
+
+  const coefficient = unit.coefficient.toString();
 
   const defaults = {
     floor: unit.floor,
     door: unit.door,
-    coefficient:
-      unit.coefficient.toString() === "0" ? "" : unit.coefficient.toString(),
+    coefficient: coefficient === "0" ? "" : coefficient,
+    ownerId: unit.ownerId ?? "",
     firstName: unit.owner?.firstName ?? "",
     lastName: unit.owner?.lastName ?? "",
-    dni: unit.owner?.dni ?? "",
+    dni: safeDecrypt(unit.owner?.dni),
     email: unit.owner?.email ?? "",
     phone: unit.owner?.phone ?? "",
-    iban,
+    iban: safeDecrypt(unit.owner?.iban),
     tenantFirstName: unit.tenant?.firstName ?? "",
     tenantLastName: unit.tenant?.lastName ?? "",
-    tenantDni: unit.tenant?.dni ?? "",
+    tenantDni: safeDecrypt(unit.tenant?.dni),
     tenantEmail: unit.tenant?.email ?? "",
     tenantPhone: unit.tenant?.phone ?? "",
   };
@@ -70,6 +83,7 @@ export default async function UnitPage({
         action={updateUnit.bind(null, id, unitId)}
         defaults={defaults}
         submitLabel="Guardar cambios"
+        owners={owners}
       />
 
       <form action={deleteUnit.bind(null, id, unitId)}>
