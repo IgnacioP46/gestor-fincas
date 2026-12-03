@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/guards";
 import { STORAGE_DIR, filePathFor } from "@/lib/storage";
 import { CATEGORIES, VISIBILITIES } from "@/lib/labels";
-import { encryptBuffer } from "@/lib/crypto";
+import { encryptBuffer, encrypt } from "@/lib/crypto";
+import { extractFileText } from "@/lib/extract";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 
@@ -58,6 +59,8 @@ export async function uploadDocument(communityId: string, formData: FormData) {
     unitId = unit!.id;
   }
 
+  const text = (await extractFileText(buf, ext)).trim();
+
   const storagePath = `${randomUUID()}${ext}`;
   await mkdir(STORAGE_DIR, { recursive: true });
   await writeFile(filePathFor(storagePath), encryptBuffer(buf));
@@ -75,6 +78,7 @@ export async function uploadDocument(communityId: string, formData: FormData) {
         mimeType: ext === ".pdf" ? "application/pdf" : "text/csv",
         visibility: d.visibility,
         uploadedById: session.user.id,
+        text: text ? encrypt(text.slice(0, 1_500_000)) : null,
       },
     });
   } catch (e) {

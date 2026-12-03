@@ -129,6 +129,7 @@ model Document {
   uploadedById String
   uploadedBy   User        @relation(fields: [uploadedById], references: [id])
   createdAt    DateTime    @default(now())
+    text         String?
 }
 
 model AccountSheet {

@@ -1,6 +1,6 @@
+import Link from "next/link";
 import { signOut } from "@/auth";
 import { requireAdminOrRedirect } from "@/lib/guards";
-import Link from "next/link";
 
 export default async function AdminLayout({
   children,
@@ -21,6 +21,9 @@ export default async function AdminLayout({
           </Link>
           <Link href="/admin/requests" className="text-sm hover:underline">
             Solicitudes
+          </Link>
+          <Link href="/admin/ai" className="text-sm hover:underline">
+            Asistente IA
           </Link>
         </nav>
         <form
