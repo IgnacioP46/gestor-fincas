@@ -6,3 +6,9 @@ export const STORAGE_DIR = path.join(process.cwd(), "storage", "documents");
 export function filePathFor(storagePath: string) {
   return path.join(STORAGE_DIR, path.basename(storagePath));
 }
+
+export const INCIDENT_DIR = path.join(process.cwd(), "storage", "incidents");
+
+export function incidentFilePath(storagePath: string) {
+  return path.join(INCIDENT_DIR, path.basename(storagePath));
+}

@@ -51,6 +51,7 @@ model User {
   requestedUnit   Unit?   @relation("RequestedUnit", fields: [requestedUnitId], references: [id], onDelete: SetNull)
   documents    Document[]
   createdAt    DateTime   @default(now())
+    reportedIncidents Incident[] @relation("ReportedIncidents")
 }
 
 model Community {
@@ -69,6 +70,7 @@ model Community {
   documents     Document[]
   accountSheets AccountSheet[]
   createdAt     DateTime @default(now())
+    incidents Incident[]           
 }
 
 model Unit {
@@ -85,6 +87,7 @@ model Unit {
   documents     Document[]
   accountSheets AccountSheet[]
   @@unique([communityId, floor, door])
+    incidents Incident[]           
 }
 
 model Owner {
@@ -145,4 +148,41 @@ model AccountSheet {
   rows        Json
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
+}
+
+enum IncidentStatus {
+  PENDING_REVIEW
+  OPEN
+  IN_PROGRESS
+  CLOSED
+  REJECTED
+}
+
+model Incident {
+  id           String         @id @default(cuid())
+  communityId  String
+  community    Community      @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  unitId       String?
+  unit         Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title        String
+  description  String
+  status       IncidentStatus @default(OPEN)
+  visibility   Visibility     @default(ADMIN_ONLY)
+  reportedById String?
+  reportedBy   User?          @relation("ReportedIncidents", fields: [reportedById], references: [id], onDelete: SetNull)
+  reviewNote   String?
+  attachments  IncidentAttachment[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model IncidentAttachment {
+  id           String   @id @default(cuid())
+  incidentId   String
+  incident     Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime @default(now())
 }

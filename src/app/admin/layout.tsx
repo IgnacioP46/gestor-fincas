@@ -10,9 +10,10 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const session = await requireAdminOrRedirect();
-  const pending = await prisma.user.count({
-    where: { role: "OWNER", status: "PENDING" },
-  });
+  const [pendingRequests, pendingIncidents] = await Promise.all([
+    prisma.user.count({ where: { role: "OWNER", status: "PENDING" } }),
+    prisma.incident.count({ where: { status: "PENDING_REVIEW" } }),
+  ]);
 
   return (
     <div className="min-h-screen md:flex">
@@ -21,7 +22,10 @@ export default async function AdminLayout({
           <Building size={22} className="text-indigo-400" />
           Gestión de fincas
         </div>
-        <AdminNav pending={pending} />
+        <AdminNav
+          pendingRequests={pendingRequests}
+          pendingIncidents={pendingIncidents}
+        />
         <div className="mt-auto hidden border-t border-slate-800 p-4 text-sm md:block">
           <p className="truncate text-slate-300">{session.user.email}</p>
           <form

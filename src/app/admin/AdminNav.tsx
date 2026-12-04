@@ -2,27 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Building2, UserCheck, Sparkles } from "lucide-react";
+import {
+  LayoutDashboard,
+  Building2,
+  UserCheck,
+  Wrench,
+  Sparkles,
+} from "lucide-react";
 
 const links = [
   { href: "/admin", label: "Panel", icon: LayoutDashboard, exact: true },
   { href: "/admin/communities", label: "Comunidades", icon: Building2 },
   {
+    href: "/admin/incidents",
+    label: "Averías",
+    icon: Wrench,
+    badge: "incidents" as const,
+  },
+  {
     href: "/admin/requests",
     label: "Solicitudes",
     icon: UserCheck,
-    badge: true,
+    badge: "requests" as const,
   },
   { href: "/admin/ai", label: "Asistente IA", icon: Sparkles },
 ];
 
-export default function AdminNav({ pending }: { pending: number }) {
+export default function AdminNav({
+  pendingRequests,
+  pendingIncidents,
+}: {
+  pendingRequests: number;
+  pendingIncidents: number;
+}) {
   const pathname = usePathname();
+  const counts = { requests: pendingRequests, incidents: pendingIncidents };
 
   return (
     <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible">
       {links.map(({ href, label, icon: Icon, exact, badge }) => {
         const active = exact ? pathname === href : pathname.startsWith(href);
+        const n = badge ? counts[badge] : 0;
         return (
           <Link
             key={href}
@@ -35,9 +55,9 @@ export default function AdminNav({ pending }: { pending: number }) {
           >
             <Icon size={18} />
             <span className="flex-1">{label}</span>
-            {badge && pending > 0 && (
+            {n > 0 && (
               <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-slate-900">
-                {pending}
+                {n}
               </span>
             )}
           </Link>
