@@ -1,5 +1,5 @@
 export async function generate(system: string, user: string): Promise<string> {
-  const base = process.env.OLLAMA_URL ?? "http://localhost:11434";
+  const base = process.env.OLLAMA_URL ?? "http://127.0.0.1:11434";
 
   const res = await fetch(`${base}/api/chat`, {
     method: "POST",
@@ -7,13 +7,14 @@ export async function generate(system: string, user: string): Promise<string> {
     body: JSON.stringify({
       model: process.env.OLLAMA_MODEL ?? "qwen2.5:7b",
       stream: false,
-      options: { num_ctx: 8192, temperature: 0.1 },
+      keep_alive: "30m",
+      options: { num_ctx: 4096, temperature: 0.1 },
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
       ],
     }),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(280_000),
   });
 
   if (!res.ok) throw new Error(`Ollama respondió ${res.status}`);

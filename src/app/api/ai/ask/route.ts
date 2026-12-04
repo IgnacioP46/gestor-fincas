@@ -50,12 +50,7 @@ export async function POST(req: Request) {
   }
 
   // Los modelos locales pequeños tienen poco contexto: pocos fragmentos
-  const chunks = selectChunks(
-    await loadChunks(communityId),
-    question,
-    12000,
-    6,
-  );
+  const chunks = selectChunks(await loadChunks(communityId), question, 5000, 3);
   if (chunks.length === 0) {
     return Response.json({
       answer:
@@ -84,8 +79,9 @@ export async function POST(req: Request) {
     return Response.json({ answer, sources });
   } catch (e) {
     console.error("Error de IA:", e);
+    const detail = e instanceof Error ? e.message : String(e);
     return Response.json(
-      { error: "No se pudo consultar a la IA. ¿Está Ollama en marcha?" },
+      { error: `No se pudo consultar a la IA (${detail}).` },
       { status: 502 },
     );
   }
