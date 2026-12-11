@@ -7,6 +7,8 @@ import { card, input, btnPrimary } from "@/components/ui";
 import StatusBadge from "@/components/StatusBadge";
 import { reportIncident } from "./actions";
 import { Paperclip } from "lucide-react";
+import FilePicker from "@/components/FilePicker";
+import { formatDateTime } from "@/lib/labels";
 
 export default async function PortalIncidents({
   searchParams,
@@ -110,19 +112,13 @@ export default async function PortalIncidents({
             placeholder="Qué ocurre, desde cuándo, si es urgente..."
           />
         </label>
-        <label className="space-y-1">
+        <div className="space-y-1">
           <span className="text-sm">
             Fotos o documentos (opcional; máx. 4 archivos de 5 MB; JPG, PNG,
             WEBP o PDF)
           </span>
-          <input
-            name="files"
-            type="file"
-            multiple
-            accept=".jpg,.jpeg,.png,.webp,.pdf"
-            className={input}
-          />
-        </label>
+          <FilePicker />
+        </div>
         <div>
           <button className={btnPrimary}>Enviar a revisión</button>
         </div>
@@ -147,7 +143,10 @@ export default async function PortalIncidents({
                     {i.unit
                       ? `Piso ${i.unit.floor}${i.unit.door}`
                       : "Zona común"}{" "}
-                    · {i.createdAt.toLocaleDateString("es-ES")}
+                    ·{" "}
+                    {i.updatedAt.getTime() - i.createdAt.getTime() > 1000
+                      ? `modificada ${formatDateTime(i.updatedAt)}`
+                      : formatDateTime(i.createdAt)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">

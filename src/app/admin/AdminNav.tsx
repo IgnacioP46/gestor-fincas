@@ -5,14 +5,17 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Building2,
-  UserCheck,
+  Receipt,
   Wrench,
+  UserCheck,
   Sparkles,
 } from "lucide-react";
 
+// Entradas del menú. "badge" indica qué contador mostrar (si lo hay).
 const links = [
   { href: "/admin", label: "Panel", icon: LayoutDashboard, exact: true },
   { href: "/admin/communities", label: "Comunidades", icon: Building2 },
+  { href: "/admin/receipts", label: "Cuentas", icon: Receipt },
   {
     href: "/admin/incidents",
     label: "Averías",
@@ -38,17 +41,24 @@ export default function AdminNav({
   const pathname = usePathname();
   const counts = { requests: pendingRequests, incidents: pendingIncidents };
 
+  // "Cuentas" también debe verse activa dentro de /admin/communities/<id>/receipts
+  const isActive = (href: string, exact?: boolean) =>
+    exact
+      ? pathname === href
+      : pathname.startsWith(href) ||
+        (href === "/admin/receipts" &&
+          /\/communities\/[^/]+\/receipts/.test(pathname));
+
   return (
     <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible">
       {links.map(({ href, label, icon: Icon, exact, badge }) => {
-        const active = exact ? pathname === href : pathname.startsWith(href);
         const n = badge ? counts[badge] : 0;
         return (
           <Link
             key={href}
             href={href}
             className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-              active
+              isActive(href, exact)
                 ? "bg-indigo-600 text-white"
                 : "text-slate-100 hover:bg-slate-800 hover:text-white"
             }`}

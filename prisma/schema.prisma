@@ -40,75 +40,77 @@ enum DocCategory {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  passwordHash String
-  role         Role       @default(OWNER)
-  status       UserStatus @default(PENDING)
-  ownerId      String?    @unique
-  owner        Owner?     @relation(fields: [ownerId], references: [id])
-   requestedUnitId String?
-  requestedUnit   Unit?   @relation("RequestedUnit", fields: [requestedUnitId], references: [id], onDelete: SetNull)
-  documents    Document[]
-  createdAt    DateTime   @default(now())
-    reportedIncidents Incident[] @relation("ReportedIncidents")
+  id                String     @id @default(cuid())
+  email             String     @unique
+  passwordHash      String
+  role              Role       @default(OWNER)
+  status            UserStatus @default(PENDING)
+  ownerId           String?    @unique
+  owner             Owner?     @relation(fields: [ownerId], references: [id])
+  requestedUnitId   String?
+  requestedUnit     Unit?      @relation("RequestedUnit", fields: [requestedUnitId], references: [id], onDelete: SetNull)
+  documents         Document[]
+  createdAt         DateTime   @default(now())
+  reportedIncidents Incident[] @relation("ReportedIncidents")
 }
 
 model Community {
-  id          String   @id @default(cuid())
-  code        String   @unique            // código ID de la comunidad
-  name        String
-  cif         String   @unique
-  street      String
-  number      String
-  postalCode  String
+  id              String         @id @default(cuid())
+  code            String         @unique // código ID de la comunidad
+  name            String
+  cif             String         @unique
+  street          String
+  number          String
+  postalCode      String
   presidentId     String?
   vicePresidentId String?
-    president       Owner? @relation("President", fields: [presidentId], references: [id], onDelete: SetNull)
-  vicePresident   Owner? @relation("VicePresident", fields: [vicePresidentId], references: [id], onDelete: SetNull)
-  units         Unit[]
-  documents     Document[]
-  accountSheets AccountSheet[]
-  createdAt     DateTime @default(now())
-    incidents Incident[]           
+  president       Owner?         @relation("President", fields: [presidentId], references: [id], onDelete: SetNull)
+  vicePresident   Owner?         @relation("VicePresident", fields: [vicePresidentId], references: [id], onDelete: SetNull)
+  units           Unit[]
+  documents       Document[]
+  accountSheets   AccountSheet[]
+  createdAt       DateTime       @default(now())
+  incidents       Incident[]
+  receipts Receipt[]
 }
 
 model Unit {
-  id          String    @id @default(cuid())
-  communityId String
-  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  floor       String                       // "2"
-  door        String                       // "B"
-  coefficient Decimal   @db.Decimal(7, 4)
-  ownerId     String?
-    owner       Owner?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-    requestedBy User[] @relation("RequestedUnit")
-  tenant      Tenant?
+  id            String         @id @default(cuid())
+  communityId   String
+  community     Community      @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  floor         String // "2"
+  door          String // "B"
+  coefficient   Decimal        @db.Decimal(7, 4)
+  ownerId       String?
+  owner         Owner?         @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  requestedBy   User[]         @relation("RequestedUnit")
+  tenant        Tenant?
   documents     Document[]
   accountSheets AccountSheet[]
+  incidents     Incident[]
+  receipts Receipt[]
   @@unique([communityId, floor, door])
-    incidents Incident[]           
 }
 
 model Owner {
-  id        String  @id @default(cuid())
-  code      String  @unique               // ID de propietario
-  firstName String
-  lastName  String
-  dni       String 
-  email     String?
-  phone     String?
-  iban      String?                       // cifrar en la app
-  units     Unit[]
-  user      User?
+  id              String      @id @default(cuid())
+  code            String      @unique // ID de propietario
+  firstName       String
+  lastName        String
+  dni             String
+  email           String?
+  phone           String?
+  iban            String? // cifrar en la app
+  units           Unit[]
+  user            User?
   presidentOf     Community[] @relation("President")
   vicePresidentOf Community[] @relation("VicePresident")
 }
 
 model Tenant {
-  id        String @id @default(cuid())
-  unitId    String @unique
-  unit      Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  unitId    String  @unique
+  unit      Unit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
   firstName String
   lastName  String
   dni       String?
@@ -120,19 +122,19 @@ model Document {
   id           String      @id @default(cuid())
   communityId  String
   community    Community   @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  unitId       String?                    // solo si es de un piso concreto
-   unit         Unit?       @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId       String? // solo si es de un piso concreto
+  unit         Unit?       @relation(fields: [unitId], references: [id], onDelete: Cascade)
   category     DocCategory
-    title        String
+  title        String
   originalName String
   size         Int
-  storagePath  String                     // ruta interna, nunca pública
+  storagePath  String // ruta interna, nunca pública
   mimeType     String
   visibility   Visibility  @default(ADMIN_ONLY)
   uploadedById String
   uploadedBy   User        @relation(fields: [uploadedById], references: [id])
   createdAt    DateTime    @default(now())
-    text         String?
+  text         String?
 }
 
 model AccountSheet {
@@ -159,21 +161,21 @@ enum IncidentStatus {
 }
 
 model Incident {
-  id           String         @id @default(cuid())
+  id           String               @id @default(cuid())
   communityId  String
-  community    Community      @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  community    Community            @relation(fields: [communityId], references: [id], onDelete: Cascade)
   unitId       String?
-  unit         Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unit         Unit?                @relation(fields: [unitId], references: [id], onDelete: Cascade)
   title        String
   description  String
-  status       IncidentStatus @default(OPEN)
-  visibility   Visibility     @default(ADMIN_ONLY)
+  status       IncidentStatus       @default(OPEN)
+  visibility   Visibility           @default(ADMIN_ONLY)
   reportedById String?
-  reportedBy   User?          @relation("ReportedIncidents", fields: [reportedById], references: [id], onDelete: SetNull)
+  reportedBy   User?                @relation("ReportedIncidents", fields: [reportedById], references: [id], onDelete: SetNull)
   reviewNote   String?
   attachments  IncidentAttachment[]
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
 }
 
 model IncidentAttachment {
@@ -185,4 +187,42 @@ model IncidentAttachment {
   size         Int
   storagePath  String
   createdAt    DateTime @default(now())
+}
+
+model AccountSection {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  sortOrder Int       @default(0)
+  receipts  Receipt[]
+}
+
+model Receipt {
+  id           String         @id @default(cuid())
+  communityId  String
+  community    Community      @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  sectionId    String
+  section      AccountSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  unitId       String?
+  unit         Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  visibility   Visibility     @default(ADMIN_ONLY)
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  uploadedById String?
+  entries      ReceiptEntry[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  extraColumns Json @default("[]") // nombres de las columnas extra
+}
+
+model ReceiptEntry {
+  id        String    @id @default(cuid())
+  receiptId String
+  receipt   Receipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  date      DateTime? @db.Date
+  concept   String
+  cents     Int
+  position  Int       @default(0)
+  extra Json @default("[]") // valores de las columnas extra, en el mismo orden
 }

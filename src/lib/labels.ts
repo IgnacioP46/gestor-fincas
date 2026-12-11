@@ -46,3 +46,11 @@ export const INCIDENT_STATUS_STYLES: Record<
 };
 
 export const CONFIRMED_STATUSES = ["OPEN", "IN_PROGRESS", "CLOSED"] as const;
+
+export function formatDateTime(d: Date) {
+  return d.toLocaleString("es-ES", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Europe/Madrid",
+  });
+}

@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { signIn } from "@/auth";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { card, input, btnPrimary } from "@/components/ui";
+import BrandLogo from "@/components/BrandLogo";
+import BrandFooter from "@/components/BrandFooter";
 
 export default async function LoginPage({
   searchParams,
@@ -20,43 +23,52 @@ export default async function LoginPage({
       });
     } catch (e) {
       if (e instanceof AuthError) redirect("/login?error=1");
-      throw e; // necesario: el redirect correcto también se lanza como excepción
+      throw e;
     }
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50">
-      <form
-        action={login}
-        className="w-full max-w-sm bg-white p-8 rounded-xl shadow space-y-4"
-      >
-        <h1 className="text-2xl font-semibold">Acceso</h1>
-        {error && (
-          <p className="text-sm text-red-600">
-            Correo o contraseña incorrectos, o tu cuenta aún no está aprobada.
-          </p>
-        )}
-        <input
-          name="email"
-          type="email"
-          placeholder="Correo"
-          required
-          className="w-full border rounded-lg px-3 py-2"
-        />
-        <input
-          name="password"
-          type="password"
-          placeholder="Contraseña"
-          required
-          className="w-full border rounded-lg px-3 py-2"
-        />
-        <button className="w-full bg-black text-white rounded-lg py-2">
-          Entrar
-        </button>
-        <Link href="/register" className="block text-sm underline text-center">
-          Soy propietario y quiero registrarme
-        </Link>
-      </form>
-    </main>
+    <div className="flex min-h-screen flex-col">
+      <main className="flex flex-1 items-center justify-center p-4">
+        <div className={`${card} w-full max-w-sm space-y-5 p-8`}>
+          <div className="text-center">
+            <BrandLogo className="mx-auto h-24 w-auto" />
+            <p className="text-sm text-slate-500">Accede a tu cuenta</p>
+          </div>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              Correo o contraseña incorrectos, o tu cuenta aún no está aprobada.
+            </p>
+          )}
+
+          <form action={login} className="space-y-3">
+            <input
+              name="email"
+              type="email"
+              placeholder="Correo"
+              required
+              className={input}
+            />
+            <input
+              name="password"
+              type="password"
+              placeholder="Contraseña"
+              required
+              className={input}
+            />
+            <button className={`${btnPrimary} w-full`}>Entrar</button>
+          </form>
+
+          <Link
+            href="/register"
+            className="block text-center text-sm text-indigo-600 hover:underline"
+          >
+            Soy propietario y quiero registrarme
+          </Link>
+        </div>
+      </main>
+      <BrandFooter />
+    </div>
   );
 }

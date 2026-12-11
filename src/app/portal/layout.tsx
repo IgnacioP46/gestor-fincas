@@ -1,5 +1,8 @@
-import { auth, signOut } from "@/auth";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { auth, signOut } from "@/auth";
+import BrandLogo from "@/components/BrandLogo";
+import BrandFooter from "@/components/BrandFooter";
 
 export default async function PortalLayout({
   children,
@@ -10,9 +13,20 @@ export default async function PortalLayout({
   if (!session) redirect("/login");
 
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-white">
-        <span className="font-semibold">Portal del vecino</span>
+    <div className="flex min-h-screen flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 px-6 py-2 text-slate-100">
+        <nav className="flex flex-wrap items-center gap-6 text-sm">
+          <BrandLogo className="h-10 w-auto" />
+          <Link href="/portal" className="hover:text-white">
+            Documentos
+          </Link>
+          <Link href="/portal/receipts" className="hover:text-white">
+            Cuentas
+          </Link>
+          <Link href="/portal/incidents" className="hover:text-white">
+            Averías
+          </Link>
+        </nav>
         <form
           action={async () => {
             "use server";
@@ -24,7 +38,10 @@ export default async function PortalLayout({
           </button>
         </form>
       </header>
-      <div className="p-6">{children}</div>
+      <main className="mx-auto w-full max-w-4xl flex-1 p-4 md:p-8">
+        {children}
+      </main>
+      <BrandFooter />
     </div>
   );
 }

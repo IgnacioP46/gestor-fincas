@@ -4,6 +4,7 @@ import type { IncidentStatus } from "@prisma/client";
 import { card, btnPrimary } from "@/components/ui";
 import StatusBadge from "@/components/StatusBadge";
 import { Paperclip } from "lucide-react";
+import { formatDateTime } from "@/lib/labels";
 
 const VIEWS = {
   active: { label: "Abiertas y en curso", statuses: ["OPEN", "IN_PROGRESS"] },
@@ -89,7 +90,9 @@ export default async function IncidentsPage({
                       ? `Piso ${i.unit.floor}${i.unit.door}`
                       : "Zona común"}{" "}
                     · {i.reportedBy?.email ?? "usuario eliminado"} ·{" "}
-                    {i.createdAt.toLocaleDateString("es-ES")}
+                    {i.updatedAt.getTime() - i.createdAt.getTime() > 1000
+                      ? `modificada ${formatDateTime(i.updatedAt)}`
+                      : formatDateTime(i.createdAt)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
@@ -145,7 +148,10 @@ export default async function IncidentsPage({
                     {i.unit
                       ? `Piso ${i.unit.floor}${i.unit.door}`
                       : "Zona común"}{" "}
-                    · {i.createdAt.toLocaleDateString("es-ES")}
+                    ·{" "}
+                    {i.updatedAt.getTime() - i.createdAt.getTime() > 1000
+                      ? `modificada ${formatDateTime(i.updatedAt)}`
+                      : formatDateTime(i.createdAt)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">

@@ -75,3 +75,16 @@ export async function ownerIncidentFilter(
     ],
   };
 }
+
+export async function ownerReceiptFilter(
+  userId: string,
+): Promise<Prisma.ReceiptWhereInput | null> {
+  const s = await ownerScope(userId);
+  if (!s) return null;
+  return {
+    OR: [
+      { visibility: "COMMUNITY", communityId: { in: s.communityIds } },
+      { visibility: "UNIT", unitId: { in: s.unitIds } },
+    ],
+  };
+}

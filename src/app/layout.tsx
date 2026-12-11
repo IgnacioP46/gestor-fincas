@@ -12,9 +12,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// El icono de la pestaña lo toma Next.js automáticamente de src/app/icon.png
 export const metadata: Metadata = {
-  title: "Gestión de fincas",
-  description: "Administración de comunidades de propietarios",
+  title: {
+    default: "ADGES Administración de Fincas",
+    template: "%s · ADGES",
+  },
+  description: "ADGES Administración de Fincas",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -23,7 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }

@@ -6,6 +6,7 @@ import { ownerIncidentFilter } from "@/lib/documents";
 import { card } from "@/components/ui";
 import StatusBadge from "@/components/StatusBadge";
 import AttachmentList from "@/components/AttachmentList";
+import { formatDateTime } from "@/lib/labels";
 
 export default async function PortalIncident({
   params,
@@ -73,6 +74,11 @@ export default async function PortalIncident({
 
         <p className="whitespace-pre-wrap text-sm">{inc.description}</p>
         <AttachmentList incidentId={inc.id} files={inc.attachments} />
+        <p className="text-xs text-slate-500">
+          Creada el {formatDateTime(inc.createdAt)}
+          {inc.updatedAt.getTime() - inc.createdAt.getTime() > 1000 &&
+            ` · Última modificación: ${formatDateTime(inc.updatedAt)}`}
+        </p>
       </div>
     </div>
   );

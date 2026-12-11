@@ -8,6 +8,7 @@ import {
   INCIDENT_STATUS_LABELS,
 } from "@/lib/labels";
 import { createIncident } from "../actions";
+import FilePicker from "@/components/FilePicker";
 
 export default async function NewIncidentPage({
   searchParams,
@@ -104,16 +105,10 @@ export default async function NewIncidentPage({
             ))}
           </select>
         </label>
-        <label className="space-y-1 md:col-span-2">
+        <div className="space-y-1 md:col-span-2">
           <span className="text-sm">Fotos o documentos (opcional)</span>
-          <input
-            name="files"
-            type="file"
-            multiple
-            accept=".jpg,.jpeg,.png,.webp,.pdf"
-            className={input}
-          />
-        </label>
+          <FilePicker />
+        </div>
         <div className="md:col-span-2">
           <button className={btnPrimary}>Crear avería</button>
         </div>

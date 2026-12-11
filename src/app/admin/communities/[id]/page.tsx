@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FileText, Receipt, Table2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import ConfirmButton from "@/components/ConfirmButton";
+import { card, btnPrimary, btnSecondary } from "@/components/ui";
 import CommunityForm from "../CommunityForm";
 import { updateCommunity, deleteCommunity } from "../actions";
 import { setBoard, generateUnits } from "./units/actions";
@@ -16,6 +18,7 @@ export default async function CommunityPage({
   const { id } = await params;
   const { error, saved } = await searchParams;
 
+  // Comunidad con sus pisos, propietarios, inquilinos y contadores
   const community = await prisma.community.findUnique({
     where: { id },
     include: {
@@ -23,12 +26,14 @@ export default async function CommunityPage({
         include: { owner: true, tenant: true },
         orderBy: [{ floor: "asc" }, { door: "asc" }],
       },
-      _count: { select: { documents: true } },
+      _count: {
+        select: { documents: true, receipts: true, accountSheets: true },
+      },
     },
   });
   if (!community) notFound();
 
-  // Propietarios de esta comunidad, sin repetir, para elegir cargos
+  // Propietarios de esta comunidad (sin repetir) para elegir presidente/vice
   const owners = [
     ...new Map(
       community.units
@@ -37,52 +42,90 @@ export default async function CommunityPage({
     ).values(),
   ];
 
-  const select = "border rounded-lg px-3 py-2 w-full";
+  const select =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/communities" className="text-sm underline">
+      <Link
+        href="/admin/communities"
+        className="text-sm text-indigo-600 hover:underline"
+      >
         ← Comunidades
       </Link>
+
       <div>
-        <h1 className="text-xl font-semibold">{community.name}</h1>
+        <h1 className="text-2xl font-semibold">{community.name}</h1>
+        <p className="text-sm text-slate-500">{community.units.length} pisos</p>
+      </div>
+
+      {/* Accesos a los módulos de la comunidad */}
+      <div className="grid gap-3 sm:grid-cols-3">
         <Link
-          href={`/admin/communities/${community.id}/documents`}
-          className="text-sm underline"
+          href={`/admin/communities/${id}/documents`}
+          className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
         >
-          Gestionar documentos →
+          <FileText className="text-indigo-500" />
+          <div>
+            <p className="font-medium">Documentos</p>
+            <p className="text-xs text-slate-500">
+              {community._count.documents} archivos
+            </p>
+          </div>
         </Link>
-        <p className="text-sm text-gray-500">
-          {community.units.length} pisos · {community._count.documents}{" "}
-          documentos
-        </p>
         <Link
-          href={`/admin/communities/${community.id}/accounts`}
-          className="text-sm underline ml-4"
+          href={`/admin/communities/${id}/receipts`}
+          className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
         >
-          Gestionar cuentas →
+          <Receipt className="text-indigo-500" />
+          <div>
+            <p className="font-medium">Cuentas (recibos)</p>
+            <p className="text-xs text-slate-500">
+              {community._count.receipts} recibos
+            </p>
+          </div>
+        </Link>
+        <Link
+          href={`/admin/communities/${id}/accounts`}
+          className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
+        >
+          <Table2 className="text-indigo-500" />
+          <div>
+            <p className="font-medium">Hojas editables</p>
+            <p className="text-xs text-slate-500">
+              {community._count.accountSheets} tablas
+            </p>
+          </div>
         </Link>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {saved && <p className="text-sm text-green-600">Cambios guardados.</p>}
+      {error && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
+      )}
+      {saved && (
+        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
+          Cambios guardados.
+        </p>
+      )}
 
+      {/* Datos de la comunidad */}
       <CommunityForm
         action={updateCommunity.bind(null, community.id)}
         defaults={community}
         submitLabel="Guardar cambios"
       />
 
-      <section className="bg-white p-6 rounded-xl shadow space-y-4">
+      {/* Junta: presidente y vicepresidente (solo propietarios de esta comunidad) */}
+      <section className={`${card} space-y-4 p-6`}>
         <h2 className="font-medium">Junta</h2>
         {owners.length === 0 ? (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-slate-500">
             Añade propietarios a los pisos para poder asignar cargos.
           </p>
         ) : (
           <form
             action={setBoard.bind(null, community.id)}
-            className="grid grid-cols-2 gap-4"
+            className="grid gap-4 sm:grid-cols-2"
           >
             <label className="space-y-1">
               <span className="text-sm">Presidente</span>
@@ -114,67 +157,57 @@ export default async function CommunityPage({
                 ))}
               </select>
             </label>
-            <div className="col-span-2">
-              <button className="bg-black text-white rounded-lg px-4 py-2 text-sm">
-                Guardar junta
-              </button>
+            <div className="sm:col-span-2">
+              <button className={btnPrimary}>Guardar junta</button>
             </div>
           </form>
         )}
       </section>
 
+      {/* Pisos: alta individual, generador masivo y listado */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-medium">Pisos</h2>
           <Link
             href={`/admin/communities/${community.id}/units/new`}
-            className="bg-black text-white rounded-lg px-4 py-2 text-sm"
+            className={btnPrimary}
           >
             Nuevo piso
           </Link>
         </div>
 
+        {/* Generador: crea todos los pisos de golpe (plantas x puertas) */}
         <form
           action={generateUnits.bind(null, community.id)}
-          className="bg-white p-4 rounded-xl shadow grid grid-cols-3 gap-3 items-end"
+          className={`${card} grid items-end gap-3 p-4 sm:grid-cols-3`}
         >
           <label className="space-y-1">
             <span className="text-sm">Plantas (separadas por comas)</span>
-            <input
-              name="floors"
-              placeholder="0,1,2,3,4"
-              className="w-full border rounded-lg px-3 py-2"
-            />
+            <input name="floors" placeholder="0,1,2,3,4" className={select} />
           </label>
           <label className="space-y-1">
             <span className="text-sm">Puertas (separadas por comas)</span>
-            <input
-              name="doors"
-              placeholder="A,B,C"
-              className="w-full border rounded-lg px-3 py-2"
-            />
+            <input name="doors" placeholder="A,B,C" className={select} />
           </label>
-          <button className="border rounded-lg px-4 py-2 text-sm">
-            Generar pisos
-          </button>
+          <button className={btnSecondary}>Generar pisos</button>
         </form>
 
         {community.units.length === 0 ? (
-          <p className="text-sm text-gray-500">Todavía no hay pisos.</p>
+          <p className="text-sm text-slate-500">Todavía no hay pisos.</p>
         ) : (
-          <div className="bg-white rounded-xl shadow divide-y">
+          <div className={`${card} divide-y`}>
             {community.units.map((u) => (
               <Link
                 key={u.id}
                 href={`/admin/communities/${community.id}/units/${u.id}`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
+                className="flex items-center justify-between px-4 py-3 hover:bg-slate-50"
               >
                 <div>
                   <p className="font-medium">
                     {u.floor}
                     {u.door}
                   </p>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-slate-500">
                     {u.owner
                       ? `${u.owner.firstName} ${u.owner.lastName} (${u.owner.code})`
                       : "Sin propietario"}
@@ -182,7 +215,7 @@ export default async function CommunityPage({
                       ` · Inquilino: ${u.tenant.firstName} ${u.tenant.lastName}`}
                   </p>
                 </div>
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-slate-500">
                   {u.coefficient.toString()} %
                 </span>
               </Link>
@@ -191,16 +224,17 @@ export default async function CommunityPage({
         )}
       </section>
 
-      <section className="bg-white p-6 rounded-xl shadow border border-red-200 space-y-2">
+      {/* Zona peligrosa: eliminar la comunidad */}
+      <section className={`${card} space-y-2 border-red-200 p-6`}>
         <h2 className="font-medium text-red-700">Zona peligrosa</h2>
-        <p className="text-sm text-gray-600">
-          Eliminar la comunidad borra también sus pisos y documentos. No se
-          puede deshacer.
+        <p className="text-sm text-slate-600">
+          Eliminar la comunidad borra también sus pisos, documentos y cuentas.
+          No se puede deshacer.
         </p>
         <form action={deleteCommunity.bind(null, community.id)}>
           <ConfirmButton
             message="¿Eliminar esta comunidad con todos sus pisos y documentos? No se puede deshacer."
-            className="border border-red-600 text-red-600 rounded-lg px-4 py-2 text-sm"
+            className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
           >
             Eliminar comunidad
           </ConfirmButton>

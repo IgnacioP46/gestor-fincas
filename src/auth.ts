@@ -10,7 +10,8 @@ const loginSchema = z.object({
 });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
+  // La sesión caduca tras 40 min sin actividad; mientras usas la web se renueva cada 5 min
+  session: { strategy: "jwt", maxAge: 60 * 40, updateAge: 60 * 5 },
   pages: { signIn: "/login" },
   providers: [
     Credentials({
