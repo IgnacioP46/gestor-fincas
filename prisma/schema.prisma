@@ -72,6 +72,8 @@ model Community {
   createdAt       DateTime       @default(now())
   incidents       Incident[]
   receipts Receipt[]
+  suppliers SupplierCommunity[]
+  inspections Inspection[]
 }
 
 model Unit {
@@ -225,4 +227,101 @@ model ReceiptEntry {
   cents     Int
   position  Int       @default(0)
   extra Json @default("[]") // valores de las columnas extra, en el mismo orden
+}
+
+// Empresa proveedora (fontanería, obras, ascensores...)
+model Supplier {
+  id          String              @id @default(cuid())
+  name        String
+  activity    String // a qué se dedica
+  agentName   String? // persona de contacto de la empresa
+  phones      String[] // 0 o varios teléfonos
+  emails      String[] // 0 o varios correos
+  notes       String?
+  reps        SupplierRep[]
+  communities SupplierCommunity[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+   inspections Inspection[]
+}
+
+// Comercial de una empresa, normalmente por zona o barrio
+model SupplierRep {
+  id          String              @id @default(cuid())
+  supplierId  String
+  supplier    Supplier            @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  name        String
+  zone        String? // barrio o zona que cubre
+  phones      String[]
+  emails      String[]
+  communities SupplierCommunity[]
+}
+
+// Vínculo proveedor <-> comunidad (con el comercial que la atiende, si lo hay)
+model SupplierCommunity {
+  supplierId  String
+  supplier    Supplier     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  communityId String
+  community   Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  repId       String?
+  rep         SupplierRep? @relation(fields: [repId], references: [id], onDelete: SetNull)
+
+  @@id([supplierId, communityId])
+}
+
+// Tipo de inspección (ITE, OCA, Eficiencia energética...). Se pueden añadir más.
+model InspectionType {
+  id             String       @id @default(cuid())
+  name           String       @unique
+  intervalMonths Int? // periodicidad habitual en meses (opcional): calcula la fecha siguiente
+  position       Int          @default(0)
+  inspections    Inspection[]
+  createdAt      DateTime     @default(now())
+}
+
+// Una inspección concreta: un tipo en una comunidad (cada comunidad elige cuáles tiene)
+model Inspection {
+  id          String               @id @default(cuid())
+  communityId String
+  community   Community            @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  typeId      String
+  type        InspectionType       @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  lastDate    DateTime? // última inspección
+  nextDate    DateTime? // siguiente inspección
+  supplierId  String? // empresa responsable
+  supplier    Supplier?            @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  notes       String?
+  documents   InspectionDocument[]
+  alerts      InspectionAlert[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@unique([communityId, typeId])
+  @@index([nextDate])
+}
+
+// Documento de una inspección (el archivo va cifrado en storage/inspections)
+model InspectionDocument {
+  id           String     @id @default(cuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime   @default(now())
+}
+
+// Registro de avisos ya tratados: evita enviar el mismo aviso dos veces
+model InspectionAlert {
+  id           String     @id @default(cuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  nextDate     DateTime // fecha de inspección a la que se refería el aviso
+  milestone    String // M6, M3, M1, W1
+  status       String // SENT | SKIPPED
+  sentTo       String?
+  sentAt       DateTime   @default(now())
+
+  @@unique([inspectionId, nextDate, milestone])
 }

@@ -6,8 +6,10 @@ import {
   LayoutDashboard,
   Building2,
   Receipt,
+  Truck,
   Wrench,
   UserCheck,
+  ClipboardCheck,
   Sparkles,
 } from "lucide-react";
 
@@ -28,18 +30,31 @@ const links = [
     icon: UserCheck,
     badge: "requests" as const,
   },
+  {
+    href: "/admin/inspections",
+    label: "Inspecciones",
+    icon: ClipboardCheck,
+    badge: "inspections" as const,
+  },
+  { href: "/admin/suppliers", label: "Proveedores", icon: Truck },
   { href: "/admin/ai", label: "Asistente IA", icon: Sparkles },
 ];
 
 export default function AdminNav({
   pendingRequests,
   pendingIncidents,
+  urgentInspections = 0, // opcional: inspecciones vencidas o a menos de 30 días
 }: {
   pendingRequests: number;
   pendingIncidents: number;
+  urgentInspections?: number;
 }) {
   const pathname = usePathname();
-  const counts = { requests: pendingRequests, incidents: pendingIncidents };
+  const counts = {
+    requests: pendingRequests,
+    incidents: pendingIncidents,
+    inspections: urgentInspections,
+  };
 
   // "Cuentas" también debe verse activa dentro de /admin/communities/<id>/receipts
   const isActive = (href: string, exact?: boolean) =>

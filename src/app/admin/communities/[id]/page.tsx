@@ -1,12 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileText, Receipt, Table2 } from "lucide-react";
+import { FileText, Receipt, Table2, ClipboardCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import ConfirmButton from "@/components/ConfirmButton";
 import { card, btnPrimary, btnSecondary } from "@/components/ui";
+import { unitLabel } from "@/lib/units";
 import CommunityForm from "../CommunityForm";
 import { updateCommunity, deleteCommunity } from "../actions";
 import { setBoard, generateUnits } from "./units/actions";
+
+// Orden de plantas: bajo, local, 1, 2, 3... (lo raro al final)
+const floorRank = (f: string) =>
+  f === "bajo"
+    ? -2
+    : f === "local"
+      ? -1
+      : /^\d+$/.test(f)
+        ? parseInt(f, 10)
+        : 5000;
 
 export default async function CommunityPage({
   params,
@@ -22,23 +33,31 @@ export default async function CommunityPage({
   const community = await prisma.community.findUnique({
     where: { id },
     include: {
-      units: {
-        include: { owner: true, tenant: true },
-        orderBy: [{ floor: "asc" }, { door: "asc" }],
-      },
+      units: { include: { owner: true, tenant: true } },
       _count: {
-        select: { documents: true, receipts: true, accountSheets: true },
+        select: {
+          documents: true,
+          receipts: true,
+          accountSheets: true,
+          inspections: true,
+        },
       },
     },
   });
   if (!community) notFound();
 
+  // Pisos ordenados: bajo, local, 1, 2, 3... y por puerta dentro de cada planta
+  const units = [...community.units].sort(
+    (a, b) =>
+      floorRank(a.floor) - floorRank(b.floor) ||
+      a.floor.localeCompare(b.floor) ||
+      a.door.localeCompare(b.door),
+  );
+
   // Propietarios de esta comunidad (sin repetir) para elegir presidente/vice
   const owners = [
     ...new Map(
-      community.units
-        .filter((u) => u.owner)
-        .map((u) => [u.owner!.id, u.owner!]),
+      units.filter((u) => u.owner).map((u) => [u.owner!.id, u.owner!]),
     ).values(),
   ];
 
@@ -56,11 +75,11 @@ export default async function CommunityPage({
 
       <div>
         <h1 className="text-2xl font-semibold">{community.name}</h1>
-        <p className="text-sm text-slate-500">{community.units.length} pisos</p>
+        <p className="text-sm text-slate-500">{units.length} pisos</p>
       </div>
 
       {/* Accesos a los módulos de la comunidad */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href={`/admin/communities/${id}/documents`}
           className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
@@ -94,6 +113,18 @@ export default async function CommunityPage({
             <p className="font-medium">Hojas editables</p>
             <p className="text-xs text-slate-500">
               {community._count.accountSheets} tablas
+            </p>
+          </div>
+        </Link>
+        <Link
+          href={`/admin/inspections/${id}`}
+          className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
+        >
+          <ClipboardCheck className="text-indigo-500" />
+          <div>
+            <p className="font-medium">Inspecciones</p>
+            <p className="text-xs text-slate-500">
+              {community._count.inspections} activas
             </p>
           </div>
         </Link>
@@ -183,30 +214,33 @@ export default async function CommunityPage({
         >
           <label className="space-y-1">
             <span className="text-sm">Plantas (separadas por comas)</span>
-            <input name="floors" placeholder="0,1,2,3,4" className={select} />
+            <input
+              name="floors"
+              placeholder="bajo,1,2,3,4"
+              className={select}
+            />
           </label>
           <label className="space-y-1">
-            <span className="text-sm">Puertas (separadas por comas)</span>
+            <span className="text-sm">
+              Puertas (opcional, separadas por comas)
+            </span>
             <input name="doors" placeholder="A,B,C" className={select} />
           </label>
           <button className={btnSecondary}>Generar pisos</button>
         </form>
 
-        {community.units.length === 0 ? (
+        {units.length === 0 ? (
           <p className="text-sm text-slate-500">Todavía no hay pisos.</p>
         ) : (
           <div className={`${card} divide-y`}>
-            {community.units.map((u) => (
+            {units.map((u) => (
               <Link
                 key={u.id}
                 href={`/admin/communities/${community.id}/units/${u.id}`}
                 className="flex items-center justify-between px-4 py-3 hover:bg-slate-50"
               >
                 <div>
-                  <p className="font-medium">
-                    {u.floor}
-                    {u.door}
-                  </p>
+                  <p className="font-medium">{unitLabel(u.floor, u.door)}</p>
                   <p className="text-sm text-slate-500">
                     {u.owner
                       ? `${u.owner.firstName} ${u.owner.lastName} (${u.owner.code})`

@@ -17,6 +17,12 @@ export default async function CommunitiesPage() {
         >
           Nueva comunidad
         </Link>
+        <Link
+          href="/admin/communities/import"
+          className="rounded border px-4 py-2 text-sm"
+        >
+          Importar desde fichero
+        </Link>
       </div>
 
       {communities.length === 0 ? (

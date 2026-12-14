@@ -7,13 +7,21 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/guards";
 import { encrypt, normalizeDni } from "@/lib/crypto";
+import { normalizeFloor } from "@/lib/units"; // NUEVO: "0" -> "bajo", "local..." -> "local"
 
 const email = z.string().trim().email("Email no válido").or(z.literal(""));
 
+// Validación del formulario de piso (alta y edición)
 const unitSchema = z
   .object({
-    floor: z.string().trim().min(1, "Planta obligatoria"),
-    door: z.string().trim().min(1, "Puerta obligatoria"),
+    // NUEVO: la planta se normaliza al validar ("0" pasa a "bajo")
+    floor: z
+      .string()
+      .trim()
+      .min(1, "Planta obligatoria")
+      .transform(normalizeFloor),
+    // NUEVO: la puerta puede ir vacía (locales y pisos sin letra)
+    door: z.string().trim(),
     coefficient: z
       .string()
       .trim()
@@ -47,14 +55,17 @@ const unitSchema = z
 
 type UnitInput = z.infer<typeof unitSchema>;
 
+// Error "de usuario": se muestra en pantalla en vez de romper la página
 class UserError extends Error {}
 
+// Siguiente código de propietario: P-0001, P-0002...
 async function nextOwnerCode(tx: Prisma.TransactionClient) {
   const last = await tx.owner.findFirst({ orderBy: { code: "desc" } });
   const n = last ? parseInt(last.code.replace("P-", ""), 10) + 1 : 1;
   return `P-${String(n).padStart(4, "0")}`;
 }
 
+// Devuelve el propietario del piso: uno existente (elegido en el desplegable) o uno nuevo/editado
 async function resolveOwner(
   tx: Prisma.TransactionClient,
   d: UnitInput,
@@ -75,13 +86,14 @@ async function resolveOwner(
     lastName: d.lastName,
     email: d.email || null,
     phone: d.phone || null,
-    iban: d.iban ? encrypt(d.iban) : null,
-    dni: encrypt(normalizeDni(d.dni)),
+    iban: d.iban ? encrypt(d.iban) : null, // IBAN cifrado
+    dni: encrypt(normalizeDni(d.dni)), // DNI cifrado
   };
   if (d.ownerId) return tx.owner.update({ where: { id: d.ownerId }, data });
   return tx.owner.create({ data: { ...data, code: await nextOwnerCode(tx) } });
 }
 
+// Crea, actualiza o borra el inquilino del piso
 async function saveTenant(
   tx: Prisma.TransactionClient,
   unitId: string,
@@ -105,6 +117,7 @@ async function saveTenant(
   });
 }
 
+// ¿Error de clave duplicada de Prisma (P2002)?
 function isUnique(e: unknown) {
   return (
     typeof e === "object" &&
@@ -237,6 +250,7 @@ export async function setBoard(communityId: string, formData: FormData) {
   redirect(`${base}?saved=1`);
 }
 
+// Generador de pisos: plantas x puertas (p. ej. "bajo,1,2,3" x "A,B")
 export async function generateUnits(communityId: string, formData: FormData) {
   await requireAdmin();
   const base = `/admin/communities/${communityId}`;
@@ -247,12 +261,15 @@ export async function generateUnits(communityId: string, formData: FormData) {
       .map((s) => s.trim())
       .filter(Boolean);
 
-  const floors = [...new Set(list("floors"))];
-  const doors = [...new Set(list("doors"))];
+  // NUEVO: cada planta se normaliza ("0" -> "bajo", "local 1" -> "local")
+  const floors = [...new Set(list("floors").map(normalizeFloor))];
+  // NUEVO: las puertas son opcionales; si no hay ninguna se crea un piso por planta, sin puerta
+  const doorsRaw = [...new Set(list("doors"))];
+  const doors = doorsRaw.length > 0 ? doorsRaw : [""];
 
-  if (floors.length === 0 || doors.length === 0) {
+  if (floors.length === 0) {
     redirect(
-      `${base}?error=${encodeURIComponent("Indica al menos una planta y una puerta")}`,
+      `${base}?error=${encodeURIComponent("Indica al menos una planta (por ejemplo: bajo, 1, 2, 3)")}`,
     );
   }
   if (floors.length * doors.length > 300) {
