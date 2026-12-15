@@ -7,7 +7,8 @@ import {
   formatDate,
   inspectionStatus,
 } from "@/lib/inspections";
-import { createType, deleteType, sendAlertsNow } from "./actions";
+import { createType, deleteType } from "./actions";
+import { getAlertRows } from "@/lib/inspection-alerts";
 import ConfirmSubmit from "./ConfirmSubmit";
 
 const field = "rounded border border-gray-300 px-3 py-2 text-sm";
@@ -22,6 +23,9 @@ export default async function InspectionsPage({
   await requireAdminOrRedirect();
   const sp = await searchParams;
   const types = await ensureDefaultTypes();
+  const pendingAlerts = (await getAlertRows()).filter(
+    (r) => r.state === "PENDING",
+  ).length;
 
   const [inspections, communities] = await Promise.all([
     prisma.inspection.findMany({
@@ -50,9 +54,9 @@ export default async function InspectionsPage({
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Inspecciones</h1>
-        <form action={sendAlertsNow}>
-          <button className={btn}>Enviar avisos ahora</button>
-        </form>
+        <Link href="/admin/inspections/avisos" className={btn}>
+          Avisos{pendingAlerts > 0 ? ` (${pendingAlerts} pendientes)` : ""}
+        </Link>
       </div>
 
       {sp.error && (

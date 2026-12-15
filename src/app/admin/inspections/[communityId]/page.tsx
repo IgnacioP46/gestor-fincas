@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminOrRedirect } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { getAlertRows } from "@/lib/inspection-alerts";
 import {
   MILESTONES,
   ensureDefaultTypes,
@@ -40,6 +41,9 @@ export default async function CommunityInspectionsPage({
   if (!community) notFound();
 
   const types = await ensureDefaultTypes();
+  const alertRows = new Map(
+    (await getAlertRows(communityId)).map((r) => [r.inspectionId, r]),
+  );
   const [inspections, suppliers] = await Promise.all([
     prisma.inspection.findMany({
       where: { communityId },
@@ -113,6 +117,7 @@ export default async function CommunityInspectionsPage({
 
         const st = inspectionStatus(i.nextDate);
         const s = i.supplier;
+        const al = alertRows.get(i.id);
         const noRecipient = !s || s.emails.length === 0; // sin empresa o sin correo: no se podrán enviar avisos
         return (
           <section key={i.id} className="space-y-4 rounded border bg-white p-4">
@@ -126,6 +131,21 @@ export default async function CommunityInspectionsPage({
                   : st.label}
               </span>
             </div>
+            {/* Estado del aviso de la franja actual */}
+            {al?.state === "SENT" && (
+              <p className="rounded bg-green-50 p-2 text-sm text-green-800">
+                ✓ Aviso de {al.milestoneLabel} enviado el{" "}
+                {formatDate(al.sentAt)} a {al.sentTo}
+              </p>
+            )}
+            {al?.state === "PENDING" && (
+              <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">
+                Aviso de {al.milestoneLabel} pendiente de enviar.{" "}
+                <Link href="/admin/inspections/avisos" className="underline">
+                  Ir a avisos
+                </Link>
+              </p>
+            )}
 
             {/* Fechas, empresa y notas */}
             <form

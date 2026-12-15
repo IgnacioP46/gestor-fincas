@@ -178,6 +178,9 @@ model Incident {
   attachments  IncidentAttachment[]
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
+  supplierId String?
+  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  events IncidentEvent[]
 }
 
 model IncidentAttachment {
@@ -189,6 +192,14 @@ model IncidentAttachment {
   size         Int
   storagePath  String
   createdAt    DateTime @default(now())
+}
+
+model IncidentEvent {
+  id         String   @id @default(cuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  text       String
+  createdAt  DateTime @default(now())
 }
 
 model AccountSection {
@@ -242,7 +253,8 @@ model Supplier {
   communities SupplierCommunity[]
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
-   inspections Inspection[]
+  inspections Inspection[]
+  incidents Incident[]
 }
 
 // Comercial de una empresa, normalmente por zona o barrio

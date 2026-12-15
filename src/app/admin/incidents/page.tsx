@@ -3,9 +3,11 @@ import { prisma } from "@/lib/prisma";
 import type { IncidentStatus } from "@prisma/client";
 import { card, btnPrimary } from "@/components/ui";
 import StatusBadge from "@/components/StatusBadge";
-import { Paperclip } from "lucide-react";
 import { formatDateTime } from "@/lib/labels";
+import { unitLabel } from "@/lib/units";
+import { Paperclip } from "lucide-react";
 
+// Vistas del listado: qué estados se ven en cada pestaña
 const VIEWS = {
   active: { label: "Abiertas y en curso", statuses: ["OPEN", "IN_PROGRESS"] },
   closed: { label: "Cerradas", statuses: ["CLOSED"] },
@@ -27,6 +29,7 @@ export default async function IncidentsPage({
   const statuses: IncidentStatus[] = [...VIEWS[view].statuses];
 
   const [pending, incidents] = await Promise.all([
+    // Pendientes de revisión (las más antiguas primero)
     prisma.incident.findMany({
       where: { status: "PENDING_REVIEW" },
       orderBy: { createdAt: "asc" },
@@ -37,12 +40,14 @@ export default async function IncidentsPage({
         _count: { select: { attachments: true } },
       },
     }),
+    // Averías de la vista elegida, con su proveedor (solo administración)
     prisma.incident.findMany({
       where: { status: { in: statuses } },
       orderBy: { createdAt: "desc" },
       include: {
         community: { select: { name: true } },
         unit: { select: { floor: true, door: true } },
+        supplier: { select: { name: true } },
         _count: { select: { attachments: true } },
       },
     }),
@@ -68,6 +73,7 @@ export default async function IncidentsPage({
         </p>
       )}
 
+      {/* Pendientes de revisión */}
       <section className="space-y-3">
         <h2 className="font-medium">
           Pendientes de revisión ({pending.length})
@@ -87,12 +93,10 @@ export default async function IncidentsPage({
                   <p className="text-sm text-slate-500">
                     {i.community.name} ·{" "}
                     {i.unit
-                      ? `Piso ${i.unit.floor}${i.unit.door}`
+                      ? `Piso ${unitLabel(i.unit.floor, i.unit.door)}`
                       : "Zona común"}{" "}
                     · {i.reportedBy?.email ?? "usuario eliminado"} ·{" "}
-                    {i.updatedAt.getTime() - i.createdAt.getTime() > 1000
-                      ? `modificada ${formatDateTime(i.updatedAt)}`
-                      : formatDateTime(i.createdAt)}
+                    {i.createdAt.toLocaleDateString("es-ES")}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
@@ -112,6 +116,7 @@ export default async function IncidentsPage({
         )}
       </section>
 
+      {/* Averías confirmadas, por vista */}
       <section className="space-y-3">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((k) => (
@@ -146,12 +151,13 @@ export default async function IncidentsPage({
                   <p className="text-sm text-slate-500">
                     {i.community.name} ·{" "}
                     {i.unit
-                      ? `Piso ${i.unit.floor}${i.unit.door}`
+                      ? `Piso ${unitLabel(i.unit.floor, i.unit.door)}`
                       : "Zona común"}{" "}
                     ·{" "}
                     {i.updatedAt.getTime() - i.createdAt.getTime() > 1000
                       ? `modificada ${formatDateTime(i.updatedAt)}`
                       : formatDateTime(i.createdAt)}
+                    {i.supplier && ` · Proveedor: ${i.supplier.name}`}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">

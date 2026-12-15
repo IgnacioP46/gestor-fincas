@@ -11,7 +11,7 @@ import { requireAdmin } from "@/lib/guards";
 import { encryptBuffer } from "@/lib/crypto";
 import { INSPECTION_DIR, inspectionFilePath } from "@/lib/inspection-storage";
 import { addMonths, parseDateInput } from "@/lib/inspections";
-import { runInspectionAlerts } from "@/lib/inspection-alerts";
+import { sendAlerts } from "@/lib/inspection-alerts";
 
 const MAX_FILES = 10;
 const MAX_SIZE = 15 * 1024 * 1024; // 15 MB por archivo
@@ -252,17 +252,27 @@ export async function deleteInspectionDoc(communityId: string, docId: string) {
 }
 
 // ---------- Avisos ----------
-/** Botón "Enviar avisos ahora" del panel. */
-export async function sendAlertsNow() {
+/** Envía los avisos marcados en la pantalla de avisos (un correo por empresa). */
+export async function sendSelectedAlerts(formData: FormData) {
   await requireAdmin();
-  const r = await runInspectionAlerts();
-  const parts = [`${r.sent} aviso(s) enviado(s)`];
+  const avisos = "/admin/inspections/avisos";
+  const ids = formData.getAll("ids").map(String); // pendientes marcados
+  const resend = formData.getAll("resend").map(String); // ya avisadas que se reenvían a propósito
+  if (ids.length === 0 && resend.length === 0)
+    return fail(avisos, "Marca al menos una inspección");
+
+  const r = await sendAlerts(ids, resend);
+  const parts = [
+    `${r.sent} correo(s) enviado(s) con ${r.items} inspección(es)`,
+  ];
   if (r.waitingSmtp)
     parts.push(
-      `${r.waitingSmtp} pendiente(s): el correo (SMTP) no está configurado en .env`,
+      `${r.waitingSmtp} sin enviar: el correo (SMTP) no está configurado en .env`,
     );
-  if (r.noRecipient)
-    parts.push(`${r.noRecipient} sin empresa o sin correo de la empresa`);
-  if (r.errors) parts.push(`${r.errors} con error de envío (se reintentará)`);
-  redirect(`${home}?msg=${encodeURIComponent(parts.join(" · "))}`);
+  if (r.errors)
+    parts.push(
+      `${r.errors} con error de envío (míralo en la terminal y reintenta)`,
+    );
+  revalidatePath(avisos);
+  redirect(`${avisos}?msg=${encodeURIComponent(parts.join(" · "))}`);
 }
