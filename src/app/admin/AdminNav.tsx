@@ -8,8 +8,10 @@ import {
   Receipt,
   Truck,
   Wrench,
+  Hammer,
   UserCheck,
   ClipboardCheck,
+  MessageSquareText,
   Sparkles,
 } from "lucide-react";
 
@@ -25,10 +27,10 @@ const links = [
     badge: "incidents" as const,
   },
   {
-    href: "/admin/requests",
-    label: "Solicitudes",
-    icon: UserCheck,
-    badge: "requests" as const,
+    href: "/admin/works",
+    label: "Obras",
+    icon: Hammer,
+    badge: "works" as const,
   },
   {
     href: "/admin/inspections",
@@ -36,24 +38,52 @@ const links = [
     icon: ClipboardCheck,
     badge: "inspections" as const,
   },
+  {
+    href: "/admin/surveys",
+    label: "Consultas",
+    icon: MessageSquareText,
+    badge: "surveys" as const,
+  },
+  {
+    href: "/admin/requests",
+    label: "Solicitudes",
+    icon: UserCheck,
+    badge: "requests" as const,
+  },
   { href: "/admin/suppliers", label: "Proveedores", icon: Truck },
   { href: "/admin/ai", label: "Asistente IA", icon: Sparkles },
 ];
 
+// Círculo con número
+const circle =
+  "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold";
+
 export default function AdminNav({
   pendingRequests,
   pendingIncidents,
-  urgentInspections = 0, // opcional: inspecciones vencidas o a menos de 30 días
+  urgentInspections = 0, // inspecciones en franja de aviso sin correo enviado
+  works = { urgent: 0, pending: 0, review: 0 }, // obras sin finalizar por color
+  surveyResponses = 0, // respuestas de consultas que aún no has visto
 }: {
   pendingRequests: number;
   pendingIncidents: number;
   urgentInspections?: number;
+  works?: { urgent: number; pending: number; review: number };
+  surveyResponses?: number;
 }) {
   const pathname = usePathname();
-  const counts = {
-    requests: pendingRequests,
-    incidents: pendingIncidents,
-    inspections: urgentInspections,
+
+  // Círculos de cada entrada: [{ n, clase de color }]
+  const badges: Record<string, { n: number; cls: string }[]> = {
+    requests: [{ n: pendingRequests, cls: "bg-amber-400 text-slate-900" }],
+    incidents: [{ n: pendingIncidents, cls: "bg-amber-400 text-slate-900" }],
+    inspections: [{ n: urgentInspections, cls: "bg-amber-400 text-slate-900" }],
+    works: [
+      { n: works.urgent, cls: "bg-red-500 text-white" }, // urgentes (rojo)
+      { n: works.pending, cls: "bg-amber-400 text-slate-900" }, // pendientes (color de siempre)
+      { n: works.review, cls: "bg-purple-500 text-white" }, // con problemas (morado)
+    ],
+    surveys: [{ n: surveyResponses, cls: "bg-red-500 text-white" }], // respuestas nuevas
   };
 
   // "Cuentas" también debe verse activa dentro de /admin/communities/<id>/receipts
@@ -67,7 +97,7 @@ export default function AdminNav({
   return (
     <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible">
       {links.map(({ href, label, icon: Icon, exact, badge }) => {
-        const n = badge ? counts[badge] : 0;
+        const shown = badge ? badges[badge].filter((b) => b.n > 0) : [];
         return (
           <Link
             key={href}
@@ -80,11 +110,13 @@ export default function AdminNav({
           >
             <Icon size={18} />
             <span className="flex-1">{label}</span>
-            {n > 0 && (
-              <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-slate-900">
-                {n}
-              </span>
-            )}
+            <span className="flex items-center gap-1">
+              {shown.map((b) => (
+                <span key={b.cls} className={`${circle} ${b.cls}`}>
+                  {b.n}
+                </span>
+              ))}
+            </span>
           </Link>
         );
       })}

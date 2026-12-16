@@ -74,6 +74,9 @@ model Community {
   receipts Receipt[]
   suppliers SupplierCommunity[]
   inspections Inspection[]
+  works Work[]
+  contracts Contract[]
+  surveys Survey[]
 }
 
 model Unit {
@@ -107,6 +110,8 @@ model Owner {
   user            User?
   presidentOf     Community[] @relation("President")
   vicePresidentOf Community[] @relation("VicePresident")
+  surveyResponses SurveyResponse[]
+  portalSeen PortalSeen[]
 }
 
 model Tenant {
@@ -255,6 +260,7 @@ model Supplier {
   updatedAt   DateTime            @updatedAt
   inspections Inspection[]
   incidents Incident[]
+  works Work[]
 }
 
 // Comercial de una empresa, normalmente por zona o barrio
@@ -336,4 +342,156 @@ model InspectionAlert {
   sentAt       DateTime   @default(now())
 
   @@unique([inspectionId, nextDate, milestone])
+}
+
+// Color de aviso de la obra (rojo, amarillo, verde, azul, morado, negro)
+enum WorkFlag {
+  URGENT
+  PENDING
+  DONE
+  IN_PROCESS
+  REVIEW
+  NONE
+}
+
+// Estado de la obra
+enum WorkStatus {
+  PENDING_EXECUTION
+  PENDING_PAYMENT
+  DISPUTE
+  FINISHED
+}
+
+model Work {
+  id              String         @id @default(cuid())
+  communityId     String
+  community       Community      @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  title           String
+  flag            WorkFlag       @default(NONE)
+  status          WorkStatus     @default(PENDING_EXECUTION)
+  summary         String?
+  supplierId      String?
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  amountCents     Int? // importe en céntimos
+  notes           String?
+  visibleToOwners Boolean        @default(true) // los vecinos ven solo título y estado
+  documents       WorkDocument[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([communityId])
+}
+
+// Documento de una obra (el archivo va cifrado en storage/works)
+model WorkDocument {
+  id           String   @id @default(cuid())
+  workId       String
+  work         Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime @default(now())
+}
+
+// Contrato de una comunidad (mantenimiento, ascensor, limpieza, seguros...)
+model Contract {
+  id          String             @id @default(cuid())
+  communityId String
+  community   Community          @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  name        String
+  priceCents  Int? // precio en céntimos
+  startDate   DateTime?
+  endDate     DateTime? // sin fecha de fin = indefinido (no genera aviso)
+  documents   ContractDocument[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([communityId])
+  @@index([endDate])
+}
+
+// Documento de un contrato (el archivo va cifrado en storage/contracts)
+model ContractDocument {
+  id           String   @id @default(cuid())
+  contractId   String
+  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime @default(now())
+}
+
+// Consulta / encuesta dirigida a una comunidad
+model Survey {
+  id          String           @id @default(cuid())
+  communityId String
+  community   Community        @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  publishAt   DateTime // día desde el que la ven los propietarios
+  endsAt      DateTime? // último día para responder (incluido)
+  anonymous   Boolean          @default(false)
+  emailSentAt DateTime? // última vez que se avisó por correo
+  questions   SurveyQuestion[]
+  responses   SurveyResponse[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([communityId])
+  @@index([publishAt])
+}
+
+// Pregunta: type = SINGLE | MULTIPLE | TEXT | RATING
+model SurveyQuestion {
+  id       String         @id @default(cuid())
+  surveyId String
+  survey   Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  position Int
+  text     String
+  type     String
+  required Boolean        @default(true)
+  options  String[]
+  answers  SurveyAnswer[]
+
+  @@index([surveyId])
+}
+
+// Respuesta de un propietario (solo una por consulta)
+model SurveyResponse {
+  id          String         @id @default(cuid())
+  surveyId    String
+  survey      Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  ownerId     String
+  owner       Owner          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  seenByAdmin Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  answers     SurveyAnswer[]
+
+  @@unique([surveyId, ownerId])
+  @@index([seenByAdmin])
+}
+
+model SurveyAnswer {
+  id         String         @id @default(cuid())
+  responseId String
+  response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  questionId String
+  question   SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  values     String[] // opciones elegidas, texto libre o la nota "1".."5"
+
+  @@index([responseId])
+  @@index([questionId])
+}
+
+// Última vez que un propietario entró en cada sección del portal (para avisar de novedades)
+model PortalSeen {
+  id      String   @id @default(cuid())
+  ownerId String
+  owner   Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  section String // "surveys" | "works"
+  seenAt  DateTime
+
+  @@unique([ownerId, section])
 }

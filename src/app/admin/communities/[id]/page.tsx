@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileText, Receipt, Table2, ClipboardCheck } from "lucide-react";
+import {
+  FileText,
+  Receipt,
+  Table2,
+  ClipboardCheck,
+  Hammer,
+  FileSignature,
+} from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import ConfirmButton from "@/components/ConfirmButton";
 import { card, btnPrimary, btnSecondary } from "@/components/ui";
 import { unitLabel } from "@/lib/units";
+import { countExpiringContracts } from "@/lib/contracts";
 import CommunityForm from "../CommunityForm";
 import { updateCommunity, deleteCommunity } from "../actions";
 import { setBoard, generateUnits } from "./units/actions";
@@ -40,11 +48,16 @@ export default async function CommunityPage({
           receipts: true,
           accountSheets: true,
           inspections: true,
+          works: true,
+          contracts: true,
         },
       },
     },
   });
   if (!community) notFound();
+
+  // Contratos que vencen en 30 días o menos (o ya vencidos): aviso de la tarjeta
+  const expiringContracts = await countExpiringContracts(id);
 
   // Pisos ordenados: bajo, local, 1, 2, 3... y por puerta dentro de cada planta
   const units = [...community.units].sort(
@@ -79,7 +92,7 @@ export default async function CommunityPage({
       </div>
 
       {/* Accesos a los módulos de la comunidad */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           href={`/admin/communities/${id}/documents`}
           className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
@@ -126,6 +139,42 @@ export default async function CommunityPage({
             <p className="text-xs text-slate-500">
               {community._count.inspections} activas
             </p>
+          </div>
+        </Link>
+        <Link
+          href={`/admin/works?communityId=${id}`}
+          className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
+        >
+          <Hammer className="text-indigo-500" />
+          <div>
+            <p className="font-medium">Obras</p>
+            <p className="text-xs text-slate-500">
+              {community._count.works} obras
+            </p>
+          </div>
+        </Link>
+        {/* Contratos: con aviso si alguno vence en un mes o menos */}
+        <Link
+          href={`/admin/communities/${id}/contracts`}
+          className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50 ${
+            expiringContracts > 0 ? "border-red-300 ring-1 ring-red-200" : ""
+          }`}
+        >
+          <FileSignature
+            className={
+              expiringContracts > 0 ? "text-red-500" : "text-indigo-500"
+            }
+          />
+          <div>
+            <p className="font-medium">Contratos</p>
+            <p className="text-xs text-slate-500">
+              {community._count.contracts} contratos
+            </p>
+            {expiringContracts > 0 && (
+              <p className="text-xs font-semibold text-red-600">
+                ⚠ {expiringContracts} por vencer
+              </p>
+            )}
           </div>
         </Link>
       </div>

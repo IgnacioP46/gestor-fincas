@@ -230,3 +230,34 @@ export async function runInspectionAlerts(): Promise<AlertReport> {
   report.noRecipient = rows.filter((x) => x.state === "NO_RECIPIENT").length;
   return report;
 }
+
+/**
+ * Inspecciones que ya están dentro de una franja de aviso y todavía NO tienen el correo de esa
+ * franja enviado (incluye las que no tienen empresa o correo). Es el número del menú lateral.
+ * Consulta ligera: se ejecuta en cada pantalla de administración.
+ */
+export async function countUnsentInspectionAlerts(): Promise<number> {
+  const limit = new Date(Date.now() + (MILESTONES[0].days + 1) * 86400000);
+  const list = await prisma.inspection.findMany({
+    where: { nextDate: { not: null, lte: limit } },
+    select: {
+      nextDate: true,
+      alerts: { select: { nextDate: true, milestone: true, status: true } },
+    },
+  });
+  let n = 0;
+  for (const i of list) {
+    const next = i.nextDate!;
+    const reached = MILESTONES.filter((m) => daysUntil(next) <= m.days);
+    if (reached.length === 0) continue;
+    const current = reached[reached.length - 1];
+    const sent = i.alerts.some(
+      (a) =>
+        a.nextDate.getTime() === next.getTime() &&
+        a.milestone === current.key &&
+        a.status === "SENT",
+    );
+    if (!sent) n++;
+  }
+  return n;
+}
