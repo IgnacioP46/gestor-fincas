@@ -52,6 +52,7 @@ model User {
   documents         Document[]
   createdAt         DateTime   @default(now())
   reportedIncidents Incident[] @relation("ReportedIncidents")
+  adminTasks AdminTask[] @relation("AdminTasks")
 }
 
 model Community {
@@ -494,4 +495,20 @@ model PortalSeen {
   seenAt  DateTime
 
   @@unique([ownerId, section])
+}
+
+// Tarea del tablero personal de un administrador
+model AdminTask {
+  id          String    @id @default(cuid())
+  ownerUserId String
+  owner       User      @relation("AdminTasks", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  title       String
+  status      String    @default("TODO") // TODO | IN_PROGRESS | REVIEW | DONE
+  urgent      Boolean   @default(false)
+  dueDate     DateTime?
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerUserId, status])
 }

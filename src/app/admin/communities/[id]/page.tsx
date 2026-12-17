@@ -286,19 +286,46 @@ export default async function CommunityPage({
               <Link
                 key={u.id}
                 href={`/admin/communities/${community.id}/units/${u.id}`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-slate-50"
+                className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-slate-50"
               >
-                <div>
+                <div className="min-w-0 space-y-0.5">
                   <p className="font-medium">{unitLabel(u.floor, u.door)}</p>
-                  <p className="text-sm text-slate-500">
-                    {u.owner
-                      ? `${u.owner.firstName} ${u.owner.lastName} (${u.owner.code})`
-                      : "Sin propietario"}
-                    {u.tenant &&
-                      ` · Inquilino: ${u.tenant.firstName} ${u.tenant.lastName}`}
-                  </p>
+
+                  {/* Propietario con su contacto */}
+                  {u.owner ? (
+                    <>
+                      <p className="text-sm">
+                        {u.owner.firstName} {u.owner.lastName}{" "}
+                        <span className="text-slate-500">({u.owner.code})</span>
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        <span className={u.owner.email ? "" : "text-amber-600"}>
+                          {u.owner.email ?? "Sin correo"}
+                        </span>
+                        {" · "}
+                        <span className={u.owner.phone ? "" : "text-amber-600"}>
+                          {u.owner.phone ?? "Sin teléfono"}
+                        </span>
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-slate-500">Sin propietario</p>
+                  )}
+
+                  {/* Inquilino, si lo hay */}
+                  {u.tenant && (
+                    <div className="pt-1">
+                      <p className="text-sm text-slate-700">
+                        Inquilino: {u.tenant.firstName} {u.tenant.lastName}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {u.tenant.email ?? "Sin correo"} ·{" "}
+                        {u.tenant.phone ?? "Sin teléfono"}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <span className="text-sm text-slate-500">
+                <span className="shrink-0 text-sm text-slate-500">
                   {u.coefficient.toString()} %
                 </span>
               </Link>

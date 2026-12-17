@@ -1,0 +1,126 @@
+"use server";
+// Gestión del equipo de administración. SOLO administradores principales (SUPER_ADMIN_EMAILS).
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { adminContext, isSuperEmail } from "@/lib/admin-tasks";
+
+export type TeamFormState = { error?: string };
+
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("Correo no válido")
+  .max(200, "Correo demasiado largo");
+const passSchema = z
+  .string()
+  .min(10, "La contraseña debe tener al menos 10 caracteres")
+  .max(100, "Contraseña demasiado larga");
+
+/** Exige ser administrador principal; si no, fuera. */
+async function requireSuper() {
+  const ctx = await adminContext();
+  if (!ctx.isSuper) redirect("/admin");
+  return ctx;
+}
+
+const done = (msg: string): never =>
+  redirect(`/admin/team?ok=${encodeURIComponent(msg)}`);
+const fail = (msg: string): never =>
+  redirect(`/admin/team?error=${encodeURIComponent(msg)}`);
+
+// ---------- Crear administrador ----------
+export async function createAdmin(
+  _prev: TeamFormState,
+  formData: FormData,
+): Promise<TeamFormState> {
+  await requireSuper();
+
+  const email = emailSchema.safeParse(formData.get("email"));
+  if (!email.success) return { error: email.error.issues[0].message };
+  const pass = passSchema.safeParse(formData.get("password"));
+  if (!pass.success) return { error: pass.error.issues[0].message };
+
+  const exists = await prisma.user.findUnique({
+    where: { email: email.data },
+    select: { id: true },
+  });
+  if (exists) return { error: "Ya existe una cuenta con ese correo" };
+
+  await prisma.user.create({
+    data: {
+      email: email.data,
+      passwordHash: await bcrypt.hash(pass.data, 12),
+      role: "ADMIN",
+      status: "ACTIVE",
+    },
+  });
+  revalidatePath("/admin/team");
+  return done(
+    "Administrador creado. Comunícale su contraseña inicial por un medio seguro.",
+  );
+}
+
+/** Carga un administrador y comprueba que se puede tocar (no principal ni uno mismo). */
+async function loadTarget(
+  id: string,
+  meId: string,
+  opts: { allowSelf?: boolean } = {},
+) {
+  const t = await prisma.user.findFirst({
+    where: { id, role: "ADMIN" },
+    select: { id: true, email: true },
+  });
+  if (!t) return fail("El administrador ya no existe");
+  if (isSuperEmail(t.email))
+    return fail(
+      "Los administradores principales no se pueden modificar desde aquí",
+    );
+  if (!opts.allowSelf && t.id === meId)
+    return fail("No puedes hacerlo con tu propia cuenta");
+  return t;
+}
+
+// ---------- Desactivar / reactivar ----------
+export async function setAdminStatus(
+  id: string,
+  status: "ACTIVE" | "DISABLED",
+) {
+  const me = await requireSuper();
+  const t = await loadTarget(id, me.userId);
+  await prisma.user.update({ where: { id: t.id }, data: { status } });
+  revalidatePath("/admin/team");
+  done(status === "DISABLED" ? "Cuenta desactivada" : "Cuenta reactivada");
+}
+
+// ---------- Cambiar contraseña de un administrador ----------
+export async function resetAdminPassword(id: string, formData: FormData) {
+  const me = await requireSuper();
+  const t = await loadTarget(id, me.userId);
+  const pass = passSchema.safeParse(formData.get("password"));
+  if (!pass.success) return fail(pass.error.issues[0].message);
+  await prisma.user.update({
+    where: { id: t.id },
+    data: { passwordHash: await bcrypt.hash(pass.data, 12) },
+  });
+  done("Contraseña cambiada");
+}
+
+// ---------- Eliminar ----------
+export async function deleteAdmin(id: string) {
+  const me = await requireSuper();
+  const t = await loadTarget(id, me.userId);
+  try {
+    await prisma.user.delete({ where: { id: t.id } }); // sus tareas se borran con él
+  } catch {
+    // Tiene documentos subidos u otros datos asociados
+    return fail(
+      "No se puede eliminar: tiene documentos o datos asociados. Desactívalo en su lugar.",
+    );
+  }
+  revalidatePath("/admin/team");
+  done("Administrador eliminado");
+}

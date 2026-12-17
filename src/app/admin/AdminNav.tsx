@@ -12,10 +12,12 @@ import {
   UserCheck,
   ClipboardCheck,
   MessageSquareText,
+  Users,
   Sparkles,
 } from "lucide-react";
 
 // Entradas del menú. "badge" indica qué contador mostrar (si lo hay).
+// "superOnly": solo la ven los administradores principales.
 const links = [
   { href: "/admin", label: "Panel", icon: LayoutDashboard, exact: true },
   { href: "/admin/communities", label: "Comunidades", icon: Building2 },
@@ -52,6 +54,7 @@ const links = [
   },
   { href: "/admin/suppliers", label: "Proveedores", icon: Truck },
   { href: "/admin/ai", label: "Asistente IA", icon: Sparkles },
+  { href: "/admin/team", label: "Equipo", icon: Users, superOnly: true },
 ];
 
 // Círculo con número
@@ -64,12 +67,14 @@ export default function AdminNav({
   urgentInspections = 0, // inspecciones en franja de aviso sin correo enviado
   works = { urgent: 0, pending: 0, review: 0 }, // obras sin finalizar por color
   surveyResponses = 0, // respuestas de consultas que aún no has visto
+  isSuper = false, // administrador principal
 }: {
   pendingRequests: number;
   pendingIncidents: number;
   urgentInspections?: number;
   works?: { urgent: number; pending: number; review: number };
   surveyResponses?: number;
+  isSuper?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -95,31 +100,33 @@ export default function AdminNav({
           /\/communities\/[^/]+\/receipts/.test(pathname));
 
   return (
-    <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible">
-      {links.map(({ href, label, icon: Icon, exact, badge }) => {
-        const shown = badge ? badges[badge].filter((b) => b.n > 0) : [];
-        return (
-          <Link
-            key={href}
-            href={href}
-            className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-              isActive(href, exact)
-                ? "bg-indigo-600 text-white"
-                : "text-slate-100 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            <Icon size={18} />
-            <span className="flex-1">{label}</span>
-            <span className="flex items-center gap-1">
-              {shown.map((b) => (
-                <span key={b.cls} className={`${circle} ${b.cls}`}>
-                  {b.n}
-                </span>
-              ))}
-            </span>
-          </Link>
-        );
-      })}
+    <nav className="flex gap-1 overflow-x-auto p-3 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:overflow-x-hidden">
+      {links
+        .filter((l) => !l.superOnly || isSuper)
+        .map(({ href, label, icon: Icon, exact, badge }) => {
+          const shown = badge ? badges[badge].filter((b) => b.n > 0) : [];
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+                isActive(href, exact)
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-100 hover:bg-slate-800 hover:text-white"
+              }`}
+            >
+              <Icon size={18} />
+              <span className="flex-1">{label}</span>
+              <span className="flex items-center gap-1">
+                {shown.map((b) => (
+                  <span key={b.cls} className={`${circle} ${b.cls}`}>
+                    {b.n}
+                  </span>
+                ))}
+              </span>
+            </Link>
+          );
+        })}
     </nav>
   );
 }

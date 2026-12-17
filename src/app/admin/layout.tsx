@@ -2,6 +2,7 @@ import { signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrRedirect } from "@/lib/guards";
 import { countUnsentInspectionAlerts } from "@/lib/inspection-alerts";
+import { isSuperEmail } from "@/lib/admin-tasks";
 import BrandLogo from "@/components/BrandLogo";
 import BrandFooter from "@/components/BrandFooter";
 import AdminNav from "./AdminNav";
@@ -48,8 +49,9 @@ export default async function AdminLayout({
 
   return (
     <div className="min-h-screen md:flex">
-      <aside className="flex flex-col bg-slate-900 text-slate-100 md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0">
-        <div className="m-3 flex justify-center rounded-xl bg-white p-2">
+      <aside className="flex flex-col bg-slate-900 text-slate-100 md:sticky md:top-0 md:h-dvh md:w-64 md:shrink-0">
+        {/* Fondo negro para que se lean las letras del logo */}
+        <div className="m-3 flex shrink-0 justify-center rounded-xl bg-black p-2">
           <BrandLogo />
         </div>
         <AdminNav
@@ -58,8 +60,10 @@ export default async function AdminLayout({
           urgentInspections={urgentInspections}
           works={works}
           surveyResponses={unseenSurveyResponses}
+          isSuper={isSuperEmail(session.user.email)}
         />
-        <div className="mt-auto hidden border-t border-slate-800 p-4 text-sm md:block">
+        {/* Pie siempre visible (también en pantallas pequeñas) */}
+        <div className="shrink-0 border-t border-slate-800 p-3 text-sm md:p-4">
           <p className="truncate text-slate-300">{session.user.email}</p>
           <form
             action={async () => {
@@ -67,7 +71,7 @@ export default async function AdminLayout({
               await signOut({ redirectTo: "/login" });
             }}
           >
-            <button className="mt-2 text-slate-100 underline hover:text-white">
+            <button className="mt-1 text-slate-100 underline hover:text-white md:mt-2">
               Cerrar sesión
             </button>
           </form>
