@@ -38,6 +38,7 @@ const schema = z.object({
   price: z.string().trim(),
   startDate: z.string().trim(),
   endDate: z.string().trim(),
+  notes: z.string().trim().max(5000, "Las notas son demasiado largas"),
 });
 
 // Refresca las pantallas que muestran contratos (incluida la tarjeta de la comunidad)
@@ -69,6 +70,7 @@ function parseContractForm(formData: FormData) {
       priceCents: money.cents,
       startDate: start,
       endDate: end,
+      notes: p.data.notes || null,
     },
   };
 }

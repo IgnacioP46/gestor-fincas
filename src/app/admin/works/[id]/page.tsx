@@ -5,6 +5,7 @@ import { requireAdminOrRedirect } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import ConfirmButton from "@/components/ConfirmButton";
 import { card, btnPrimary, btnDanger } from "@/components/ui";
+import WorkBudgetSummary from "./WorkBudgetSummary";
 import {
   WORK_FLAG_LABELS,
   WORK_FLAG_DOT,
@@ -121,7 +122,9 @@ export default async function WorkPage({
           </span>
         </div>
 
-        <p className="text-lg font-semibold">{formatEuros(work.amountCents)}</p>
+        <div className="text-lg font-semibold">
+          <WorkBudgetSummary workId={work.id} budgetCents={work.amountCents} />
+        </div>
         {work.summary && (
           <p className="whitespace-pre-wrap text-sm">{work.summary}</p>
         )}

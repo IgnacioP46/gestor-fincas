@@ -34,7 +34,13 @@ export default async function NewContractPage({
         heading="Datos del contrato"
         submitLabel="Crear contrato"
         withFiles
-        defaults={{ name: "", price: "", startDate: "", endDate: "" }}
+        defaults={{
+          name: "",
+          price: "",
+          startDate: "",
+          endDate: "",
+          notes: "",
+        }}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-// Un contrato: estado, edición y documentos cifrados.
+// Un contrato: estado, edición, notas y documentos cifrados.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminOrRedirect } from "@/lib/guards";
@@ -73,6 +73,11 @@ export default async function ContractPage({
           <b>{formatEuros(contract.priceCents)}</b> · del{" "}
           {formatDate(contract.startDate)} al {formatDate(contract.endDate)}
         </p>
+        {contract.notes && (
+          <p className="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+            {contract.notes}
+          </p>
+        )}
       </div>
 
       {/* Edición */}
@@ -85,6 +90,7 @@ export default async function ContractPage({
           price: centsToInput(contract.priceCents),
           startDate: toDateInput(contract.startDate),
           endDate: toDateInput(contract.endDate),
+          notes: contract.notes ?? "",
         }}
       />
 

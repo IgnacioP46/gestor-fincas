@@ -21,6 +21,7 @@ export default async function AdminLayout({
     workGroups,
     urgentInspections,
     unseenSurveyResponses,
+    unreadTeamNotifications,
   ] = await Promise.all([
     prisma.user.count({ where: { role: "OWNER", status: "PENDING" } }),
     prisma.incident.count({ where: { status: "PENDING_REVIEW" } }),
@@ -37,6 +38,10 @@ export default async function AdminLayout({
     countUnsentInspectionAlerts(),
     // respuestas de consultas/encuestas que el administrador aún no ha visto
     prisma.surveyResponse.count({ where: { seenByAdmin: false } }),
+    // avisos del equipo (tareas asignadas, quitadas, cambiadas...) sin leer
+    prisma.adminNotification.count({
+      where: { userId: session.user.id, readAt: null },
+    }),
   ]);
 
   const countOf = (flag: string) =>
@@ -61,6 +66,7 @@ export default async function AdminLayout({
           works={works}
           surveyResponses={unseenSurveyResponses}
           isSuper={isSuperEmail(session.user.email)}
+          teamNotifications={unreadTeamNotifications}
         />
         {/* Pie siempre visible (también en pantallas pequeñas) */}
         <div className="shrink-0 border-t border-slate-800 p-3 text-sm md:p-4">

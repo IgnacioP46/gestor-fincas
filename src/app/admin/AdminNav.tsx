@@ -19,7 +19,13 @@ import {
 // Entradas del menú. "badge" indica qué contador mostrar (si lo hay).
 // "superOnly": solo la ven los administradores principales.
 const links = [
-  { href: "/admin", label: "Panel", icon: LayoutDashboard, exact: true },
+  {
+    href: "/admin",
+    label: "Panel",
+    icon: LayoutDashboard,
+    exact: true,
+    badge: "panel" as const,
+  },
   { href: "/admin/communities", label: "Comunidades", icon: Building2 },
   { href: "/admin/receipts", label: "Cuentas", icon: Receipt },
   {
@@ -68,6 +74,7 @@ export default function AdminNav({
   works = { urgent: 0, pending: 0, review: 0 }, // obras sin finalizar por color
   surveyResponses = 0, // respuestas de consultas que aún no has visto
   isSuper = false, // administrador principal
+  teamNotifications = 0, // avisos del equipo sin leer
 }: {
   pendingRequests: number;
   pendingIncidents: number;
@@ -75,11 +82,13 @@ export default function AdminNav({
   works?: { urgent: number; pending: number; review: number };
   surveyResponses?: number;
   isSuper?: boolean;
+  teamNotifications?: number;
 }) {
   const pathname = usePathname();
 
   // Círculos de cada entrada: [{ n, clase de color }]
   const badges: Record<string, { n: number; cls: string }[]> = {
+    panel: [{ n: teamNotifications, cls: "bg-indigo-400 text-white" }], // avisos del equipo
     requests: [{ n: pendingRequests, cls: "bg-amber-400 text-slate-900" }],
     incidents: [{ n: pendingIncidents, cls: "bg-amber-400 text-slate-900" }],
     inspections: [{ n: urgentInspections, cls: "bg-amber-400 text-slate-900" }],

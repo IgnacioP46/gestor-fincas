@@ -1,7 +1,8 @@
 // src/lib/admin-tasks.ts
-// Tareas de administración y administradores principales ("modo dios").
+// Tareas de administración, administradores principales ("modo dios") y avisos del equipo.
 import { auth } from "@/auth";
 import { requireAdmin } from "@/lib/guards";
+import { prisma } from "@/lib/prisma";
 
 export const TASK_STATUS = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"] as const;
 export type TaskStatus = (typeof TASK_STATUS)[number];
@@ -31,6 +32,28 @@ export function superAdminEmails(): string[] {
 
 export const isSuperEmail = (email?: string | null) =>
   !!email && superAdminEmails().includes(email.toLowerCase());
+
+/** Nombre legible sacado del correo: ignacio9046@x.com → "Ignacio"; carmen.perez@x.com → "Carmen Perez". */
+export function adminLabel(email: string) {
+  const local = email.split("@")[0] ?? email;
+  const words = local
+    .replace(/\d+/g, " ")
+    .split(/[._\-\s]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  return words.length ? words.join(" ") : email;
+}
+
+/** Crea un aviso para un administrador (si falla, no rompe la acción principal). */
+export async function notifyAdmin(userId: string, message: string) {
+  try {
+    await prisma.adminNotification.create({
+      data: { userId, message: message.slice(0, 300) },
+    });
+  } catch (e) {
+    console.error("No se pudo crear el aviso:", e);
+  }
+}
 
 /** Administrador conectado (sin comprobar el rol: úsalo tras requireAdmin*). */
 export async function currentAdmin() {

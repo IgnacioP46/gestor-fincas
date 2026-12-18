@@ -9,6 +9,7 @@ export type ContractDefaults = {
   price: string; // en euros, p. ej. "1250,50"
   startDate: string; // aaaa-mm-dd
   endDate: string; // aaaa-mm-dd
+  notes: string;
 };
 
 export default function ContractForm({
@@ -89,6 +90,19 @@ export default function ContractForm({
         <span className="block text-xs text-slate-500">
           Si la dejas vacía, el contrato es indefinido y no avisa.
         </span>
+      </label>
+
+      <label className="space-y-1 md:col-span-3">
+        <span className="text-sm">Notas (solo administración)</span>
+        <textarea
+          name="notes"
+          value={v.notes}
+          onChange={(e) => set("notes", e.target.value)}
+          rows={4}
+          maxLength={5000}
+          placeholder="Condiciones, persona de contacto, renovación automática, incidencias..."
+          className={input}
+        />
       </label>
 
       {/* Documentos al crear (se guardan cifrados) */}

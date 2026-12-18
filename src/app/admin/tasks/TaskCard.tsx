@@ -1,36 +1,49 @@
-// Tarjeta de una tarea del tablero.
-import { Flame, Trash2 } from "lucide-react";
+// Tarjeta de una tarea del tablero compartido.
+import { Flame, Lock, Trash2 } from "lucide-react";
 import ConfirmButton from "@/components/ConfirmButton";
 import { formatDate } from "@/lib/inspections";
 import { dayKey, todayKey } from "@/lib/surveys";
 import {
+  adminLabel,
   TASK_STATUS,
   TASK_STATUS_SHORT,
   type TaskStatus,
 } from "@/lib/admin-tasks";
-import { setTaskStatus, toggleUrgent, deleteTask, claimTask } from "./actions";
+import {
+  setTaskStatus,
+  toggleUrgent,
+  togglePrivate,
+  deleteTask,
+  claimTask,
+  assignTask,
+} from "./actions";
 
 export type TaskView = {
   id: string;
   title: string;
   status: string;
   urgent: boolean;
+  isPrivate: boolean;
   dueDate: Date | null;
+  createdBy: string | null;
+  ownerUserId: string;
 };
 
 export default function TaskCard({
   task,
-  readOnly,
-  canClaim,
+  meId,
+  admins,
 }: {
   task: TaskView;
-  readOnly: boolean; // tablero de otro administrador: solo lectura
-  canClaim: boolean; // administrador principal viendo el tablero de otro
+  meId: string;
+  admins: { id: string; label: string }[]; // administradores activos
 }) {
   const status = task.status as TaskStatus;
+  const mine = task.ownerUserId === meId;
   const overdue =
     !!task.dueDate && status !== "DONE" && dayKey(task.dueDate) < todayKey();
   const others = TASK_STATUS.filter((s) => s !== status);
+  const author = task.createdBy ? adminLabel(task.createdBy) : null;
 
   return (
     <div
@@ -47,57 +60,102 @@ export default function TaskCard({
           )}
           {task.title}
         </p>
-        {!readOnly && (
-          <span className="flex shrink-0 gap-1">
-            <form action={toggleUrgent.bind(null, task.id)}>
+        <span className="flex shrink-0 gap-1">
+          <form action={toggleUrgent.bind(null, task.id)}>
+            <button
+              aria-label="Marcar o quitar urgente"
+              title="Urgente"
+              className={`rounded p-1 hover:bg-slate-100 ${task.urgent ? "text-red-600" : "text-slate-400"}`}
+            >
+              <Flame size={16} />
+            </button>
+          </form>
+          {mine && (
+            <form action={togglePrivate.bind(null, task.id)}>
               <button
-                aria-label="Marcar o quitar urgente"
-                title="Urgente"
-                className={`rounded p-1 hover:bg-slate-100 ${task.urgent ? "text-red-600" : "text-slate-400"}`}
+                aria-label="Privada"
+                title={
+                  task.isPrivate
+                    ? "Privada: solo tú y los principales. Pulsa para compartir"
+                    : "Compartida. Pulsa para hacerla privada"
+                }
+                className={`rounded p-1 hover:bg-slate-100 ${task.isPrivate ? "text-indigo-600" : "text-slate-400"}`}
               >
-                <Flame size={16} />
+                <Lock size={16} />
               </button>
             </form>
-            <form action={deleteTask.bind(null, task.id)}>
-              <ConfirmButton
-                message="¿Borrar esta tarea?"
-                className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 size={16} />
-              </ConfirmButton>
-            </form>
-          </span>
-        )}
+          )}
+          <form action={deleteTask.bind(null, task.id)}>
+            <ConfirmButton
+              message={
+                mine
+                  ? "¿Borrar esta tarea?"
+                  : "Esta tarea es de otro administrador. ¿Borrarla? Se le avisará."
+              }
+              className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash2 size={16} />
+            </ConfirmButton>
+          </form>
+        </span>
       </div>
 
-      {task.dueDate && (
-        <p
-          className={`text-xs ${overdue ? "font-semibold text-red-600" : "text-slate-500"}`}
+      <p className="text-xs text-slate-500">
+        {task.isPrivate && "🔒 Privada · "}
+        {task.dueDate && (
+          <span className={overdue ? "font-semibold text-red-600" : ""}>
+            {overdue ? "Vencida el " : "Para el "}
+            {formatDate(task.dueDate)} ·{" "}
+          </span>
+        )}
+        {author && `Creada por ${author}`}
+      </p>
+
+      <div className="flex flex-wrap gap-1">
+        {others.map((s) => (
+          <form key={s} action={setTaskStatus.bind(null, task.id, s)}>
+            <button className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50">
+              {TASK_STATUS_SHORT[s]}
+            </button>
+          </form>
+        ))}
+      </div>
+
+      {/* Coger o pasar la tarea */}
+      <div className="flex flex-wrap items-center gap-1">
+        {!mine && (
+          <form action={claimTask.bind(null, task.id)}>
+            <button className="rounded border border-indigo-200 px-2 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">
+              Asignarme
+            </button>
+          </form>
+        )}
+        <form
+          action={assignTask.bind(null, task.id)}
+          className="flex items-center gap-1"
         >
-          {overdue ? "Vencida el " : "Para el "}
-          {formatDate(task.dueDate)}
-        </p>
-      )}
-
-      {!readOnly && (
-        <div className="flex flex-wrap gap-1">
-          {others.map((s) => (
-            <form key={s} action={setTaskStatus.bind(null, task.id, s)}>
-              <button className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50">
-                {TASK_STATUS_SHORT[s]}
-              </button>
-            </form>
-          ))}
-        </div>
-      )}
-
-      {canClaim && (
-        <form action={claimTask.bind(null, task.id)}>
-          <button className="rounded border border-indigo-200 px-2 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">
-            Asignarme
+          <select
+            name="to"
+            required
+            defaultValue=""
+            className="rounded border border-slate-200 px-1 py-0.5 text-xs"
+          >
+            <option value="" disabled>
+              Pasar a…
+            </option>
+            {admins
+              .filter((a) => a.id !== task.ownerUserId)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.label}
+                </option>
+              ))}
+          </select>
+          <button className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50">
+            Pasar
           </button>
         </form>
-      )}
+      </div>
     </div>
   );
 }

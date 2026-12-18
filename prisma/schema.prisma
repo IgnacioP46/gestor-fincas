@@ -53,6 +53,7 @@ model User {
   createdAt         DateTime   @default(now())
   reportedIncidents Incident[] @relation("ReportedIncidents")
   adminTasks AdminTask[] @relation("AdminTasks")
+  adminNotifications AdminNotification[] @relation("AdminNotifications")
 }
 
 model Community {
@@ -379,7 +380,8 @@ model Work {
   documents       WorkDocument[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
-
+  payments  WorkPayment[]
+  workNotes WorkNote[]
   @@index([communityId])
 }
 
@@ -407,7 +409,7 @@ model Contract {
   documents   ContractDocument[]
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
-
+  notes String?
   @@index([communityId])
   @@index([endDate])
 }
@@ -509,6 +511,44 @@ model AdminTask {
   doneAt      DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-
+   isPrivate Boolean @default(false) // solo la ven su dueño y los administradores principales
+  createdBy String? // correo de quien la creó
   @@index([ownerUserId, status])
+}
+
+// Pago realizado de una obra (se resta del presupuesto)
+model WorkPayment {
+  id          String   @id @default(cuid())
+  workId      String
+  work        Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  date        DateTime
+  amountCents Int
+  concept     String?
+  createdAt   DateTime @default(now())
+
+  @@index([workId])
+}
+
+// Anotación de una obra (solo administración)
+model WorkNote {
+  id          String   @id @default(cuid())
+  workId      String
+  work        Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  text        String
+  authorEmail String?
+  createdAt   DateTime @default(now())
+
+  @@index([workId])
+}
+
+// Aviso para un administrador (tarea asignada, quitada, cambiada...)
+model AdminNotification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("AdminNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
 }

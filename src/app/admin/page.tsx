@@ -1,20 +1,25 @@
-// Panel de control del administrador: tablero de tareas privado + resumen de pendientes.
+// Panel de control del administrador: tablero de tareas del equipo + resumen de pendientes.
 import Link from "next/link";
 import { requireAdminOrRedirect } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { card, btnPrimary, btnSecondary } from "@/components/ui";
 import ConfirmButton from "@/components/ConfirmButton";
-import { formatDate, parseDateInput } from "@/lib/inspections";
+import { formatDate } from "@/lib/inspections";
 import { countUnsentInspectionAlerts } from "@/lib/inspection-alerts";
 import { CONTRACT_ALERT_DAYS, contractStatus } from "@/lib/contracts";
 import { surveyState, todayKey } from "@/lib/surveys";
 import {
+  adminLabel,
   currentAdmin,
   TASK_STATUS_LABELS,
   type TaskStatus,
 } from "@/lib/admin-tasks";
 import TaskCard from "./tasks/TaskCard";
-import { addTask, clearDoneTasks } from "./tasks/actions";
+import {
+  addTask,
+  clearDoneTasks,
+  markNotificationsRead,
+} from "./tasks/actions";
 
 type Tone = "red" | "amber" | "purple" | "slate";
 const TONE: Record<Tone, { box: string; num: string }> = {
@@ -66,43 +71,43 @@ export default async function AdminDashboard({
   const me = await currentAdmin();
   const sp = await searchParams;
 
-  // ---- Tablero que se muestra: el propio, o (administradores principales) el de otro ----
-  let viewId = me.userId;
-  let viewLabel = "Mi tablero";
-  let tabs: { id: string; label: string; open: number; urgent: number }[] = [];
+  // Qué tareas puede ver este administrador: las compartidas y las suyas (los principales, todas)
+  const visible = me.isSuper
+    ? {}
+    : { OR: [{ isPrivate: false }, { ownerUserId: me.userId }] };
 
-  if (me.isSuper) {
-    const [admins, openGroups, urgentGroups] = await Promise.all([
-      prisma.user.findMany({
-        where: { role: "ADMIN" },
-        select: { id: true, email: true },
-        orderBy: { email: "asc" },
-      }),
-      prisma.adminTask.groupBy({
-        by: ["ownerUserId"],
-        where: { status: { not: "DONE" } },
-        _count: { _all: true },
-      }),
-      prisma.adminTask.groupBy({
-        by: ["ownerUserId"],
-        where: { status: { not: "DONE" }, urgent: true },
-        _count: { _all: true },
-      }),
-    ]);
-    tabs = admins.map((a) => ({
-      id: a.id,
-      label: a.id === me.userId ? "Mi tablero" : a.email,
-      open: openGroups.find((g) => g.ownerUserId === a.id)?._count._all ?? 0,
-      urgent:
-        urgentGroups.find((g) => g.ownerUserId === a.id)?._count._all ?? 0,
-    }));
-    const wanted = tabs.find((t) => t.id === sp.user);
-    if (wanted) {
-      viewId = wanted.id;
-      viewLabel = wanted.label;
-    }
-  }
-  const readOnly = viewId !== me.userId;
+  // ---- Administradores activos, pestañas del tablero y tablero elegido ----
+  const [admins, openGroups, urgentGroups] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: "ADMIN", status: "ACTIVE" },
+      select: { id: true, email: true },
+      orderBy: { email: "asc" },
+    }),
+    prisma.adminTask.groupBy({
+      by: ["ownerUserId"],
+      where: { status: { not: "DONE" }, ...visible },
+      _count: { _all: true },
+    }),
+    prisma.adminTask.groupBy({
+      by: ["ownerUserId"],
+      where: { status: { not: "DONE" }, urgent: true, ...visible },
+      _count: { _all: true },
+    }),
+  ]);
+  const adminOpts = admins.map((a) => ({
+    id: a.id,
+    label: a.id === me.userId ? "Yo" : adminLabel(a.email),
+  }));
+  const tabs = admins.map((a) => ({
+    id: a.id,
+    label: a.id === me.userId ? "Mi tablero" : adminLabel(a.email),
+    open: openGroups.find((g) => g.ownerUserId === a.id)?._count._all ?? 0,
+    urgent: urgentGroups.find((g) => g.ownerUserId === a.id)?._count._all ?? 0,
+  }));
+  const viewTab =
+    tabs.find((t) => t.id === sp.user) ?? tabs.find((t) => t.id === me.userId);
+  const viewId = viewTab?.id ?? me.userId;
+  const viewingOther = viewId !== me.userId;
 
   // ---- Datos del panel ----
   const n = new Date();
@@ -120,6 +125,8 @@ export default async function AdminDashboard({
 
   const [
     tasks,
+    notifications,
+    unreadTotal,
     pendingRequests,
     pendingIncidents,
     workGroups,
@@ -132,7 +139,7 @@ export default async function AdminDashboard({
     myUrgent,
   ] = await Promise.all([
     prisma.adminTask.findMany({
-      where: { ownerUserId: viewId },
+      where: { ownerUserId: viewId, ...visible },
       orderBy: [
         { urgent: "desc" },
         { dueDate: { sort: "asc", nulls: "last" } },
@@ -143,8 +150,19 @@ export default async function AdminDashboard({
         title: true,
         status: true,
         urgent: true,
+        isPrivate: true,
         dueDate: true,
+        createdBy: true,
+        ownerUserId: true,
       },
+    }),
+    prisma.adminNotification.findMany({
+      where: { userId: me.userId, readAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    prisma.adminNotification.count({
+      where: { userId: me.userId, readAt: null },
     }),
     prisma.user.count({ where: { role: "OWNER", status: "PENDING" } }),
     prisma.incident.count({ where: { status: "PENDING_REVIEW" } }),
@@ -268,65 +286,113 @@ export default async function AdminDashboard({
         />
       </div>
 
+      {/* Novedades del equipo: lo que otros han hecho con tus tareas */}
+      {notifications.length > 0 && (
+        <section className={`${card} space-y-2 border-indigo-300 p-4`}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-medium">
+              Novedades del equipo ({unreadTotal})
+            </h2>
+            <form action={markNotificationsRead}>
+              <button className={btnSecondary}>Marcar como leídas</button>
+            </form>
+          </div>
+          <ul className="divide-y text-sm">
+            {notifications.map((x) => (
+              <li
+                key={x.id}
+                className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+              >
+                <span>{x.message}</span>
+                <span className="text-xs text-slate-500">
+                  {x.createdAt.toLocaleString("es-ES", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                    timeZone: "Europe/Madrid",
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {unreadTotal > notifications.length && (
+            <p className="text-xs text-slate-500">
+              Y {unreadTotal - notifications.length} más antiguas.
+            </p>
+          )}
+        </section>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Tablero de tareas */}
         <section className="space-y-4 lg:col-span-2">
-          {me.isSuper && tabs.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              {tabs.map((t) => (
-                <Link
-                  key={t.id}
-                  href={t.id === me.userId ? "/admin" : `/admin?user=${t.id}`}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium ${t.id === viewId ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 hover:bg-slate-50"}`}
-                >
-                  {t.label} · {t.open}
-                  {t.urgent > 0 && ` (${t.urgent} urg.)`}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center justify-between">
-            <h2 className="font-medium">{viewLabel}</h2>
-            {readOnly && (
-              <span className="text-xs text-slate-500">
-                Solo lectura. Puedes quedarte una tarea con «Asignarme».
-              </span>
-            )}
+          <div className="flex flex-wrap gap-2">
+            {tabs.map((t) => (
+              <Link
+                key={t.id}
+                href={t.id === me.userId ? "/admin" : `/admin?user=${t.id}`}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${t.id === viewId ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 hover:bg-slate-50"}`}
+              >
+                {t.label} · {t.open}
+                {t.urgent > 0 && ` (${t.urgent} urg.)`}
+              </Link>
+            ))}
           </div>
 
-          {!readOnly && (
-            <form
-              action={addTask}
-              className={`${card} flex flex-wrap items-end gap-3 p-4`}
+          <h2 className="font-medium">
+            {viewingOther ? `Tablero de ${viewTab?.label}` : "Mi tablero"}
+          </h2>
+
+          {/* Nueva tarea: para mí o para otro administrador */}
+          <form
+            action={addTask}
+            className={`${card} flex flex-wrap items-end gap-3 p-4`}
+          >
+            <label className="min-w-48 flex-1 space-y-1">
+              <span className="text-xs text-slate-500">Nueva tarea</span>
+              <input
+                name="title"
+                required
+                minLength={2}
+                maxLength={200}
+                placeholder="Llamar al ascensorista de C.P. San Felipe…"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-slate-500">Para</span>
+              <select
+                name="assignee"
+                defaultValue={viewId}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {adminOpts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-slate-500">
+                Fecha límite (opcional)
+              </span>
+              <input
+                type="date"
+                name="dueDate"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="flex items-center gap-2 pb-2 text-sm">
+              <input type="checkbox" name="urgent" /> Urgente
+            </label>
+            <label
+              className="flex items-center gap-2 pb-2 text-sm"
+              title="Solo si la tarea es para ti"
             >
-              <label className="min-w-48 flex-1 space-y-1">
-                <span className="text-xs text-slate-500">Nueva tarea</span>
-                <input
-                  name="title"
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  placeholder="Llamar al ascensorista de C.P. San Felipe…"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs text-slate-500">
-                  Fecha límite (opcional)
-                </span>
-                <input
-                  type="date"
-                  name="dueDate"
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="flex items-center gap-2 pb-2 text-sm">
-                <input type="checkbox" name="urgent" /> Urgente
-              </label>
-              <button className={btnPrimary}>Añadir</button>
-            </form>
-          )}
+              <input type="checkbox" name="private" /> Privada
+            </label>
+            <button className={btnPrimary}>Añadir</button>
+          </form>
 
           <div className="grid gap-3 md:grid-cols-3">
             {columns.map((c) => (
@@ -341,8 +407,8 @@ export default async function AdminDashboard({
                   <TaskCard
                     key={t.id}
                     task={t}
-                    readOnly={readOnly}
-                    canClaim={readOnly && me.isSuper}
+                    meId={me.userId}
+                    admins={adminOpts}
                   />
                 ))}
               </div>
@@ -359,14 +425,14 @@ export default async function AdminDashboard({
                   <TaskCard
                     key={t.id}
                     task={t}
-                    readOnly={readOnly}
-                    canClaim={false}
+                    meId={me.userId}
+                    admins={adminOpts}
                   />
                 ))}
-                {!readOnly && (
+                {!viewingOther && (
                   <form action={clearDoneTasks}>
                     <ConfirmButton
-                      message="¿Borrar todas las tareas hechas?"
+                      message="¿Borrar todas tus tareas hechas?"
                       className={btnSecondary}
                     >
                       Vaciar hechas
