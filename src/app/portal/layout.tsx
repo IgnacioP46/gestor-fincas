@@ -49,6 +49,9 @@ export default async function PortalLayout({
             Obras
             <Dot n={news?.works ?? 0} />
           </Link>
+          <Link href="/portal/quotes" className="hover:text-white">
+            Presupuestos
+          </Link>
           <Link href="/portal/surveys" className="hover:text-white">
             Consultas
             <Dot n={news?.surveys ?? 0} />

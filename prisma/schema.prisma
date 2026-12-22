@@ -79,6 +79,8 @@ model Community {
   works Work[]
   contracts Contract[]
   surveys Survey[]
+  employees Employee[]
+  quotes Quote[]
 }
 
 model Unit {
@@ -114,6 +116,7 @@ model Owner {
   vicePresidentOf Community[] @relation("VicePresident")
   surveyResponses SurveyResponse[]
   portalSeen PortalSeen[]
+  sharedQuotes Quote[] @relation("QuoteOwners")
 }
 
 model Tenant {
@@ -188,6 +191,7 @@ model Incident {
   supplierId String?
   supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   events IncidentEvent[]
+  quotes Quote[]
 }
 
 model IncidentAttachment {
@@ -263,6 +267,7 @@ model Supplier {
   inspections Inspection[]
   incidents Incident[]
   works Work[]
+  quotes Quote[]
 }
 
 // Comercial de una empresa, normalmente por zona o barrio
@@ -383,6 +388,7 @@ model Work {
   payments  WorkPayment[]
   workNotes WorkNote[]
   @@index([communityId])
+  quotes Quote[]
 }
 
 // Documento de una obra (el archivo va cifrado en storage/works)
@@ -551,4 +557,123 @@ model AdminNotification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
+}
+
+// Empleado de una comunidad (conserje, limpieza, jardinería...)
+model Employee {
+  id           String             @id @default(cuid())
+  communityId  String
+  community    Community          @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  firstName    String
+  lastName     String
+  position     String? // puesto: conserje, limpiadora...
+  phones       String[]
+  emails       String[]
+  ibans        String[] // CIFRADOS en la app
+  schedule     String? // horario de trabajo
+  cleaningPlan String? // planning de limpieza
+  notes        String?
+  absences     EmployeeAbsence[]
+  documents    EmployeeDocument[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  contracts EmployeeContract[]
+  @@index([communityId])
+}
+
+// Ausencia: type = VACATION | PERSONAL | SICK. En SICK, startDate = baja y endDate = alta (vacío = sigue de baja)
+model EmployeeAbsence {
+  id         String             @id @default(cuid())
+  employeeId String
+  employee   Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type       String
+  startDate  DateTime
+  endDate    DateTime?
+  notes      String?
+  documents  EmployeeDocument[]
+  createdAt  DateTime           @default(now())
+
+  @@index([employeeId])
+}
+
+// Documento del empleado (el archivo va cifrado en storage/staff). kind = GENERAL | MEDICAL
+model EmployeeDocument {
+  id           String           @id @default(cuid())
+  employeeId   String
+  employee     Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  absenceId    String?
+  absence      EmployeeAbsence? @relation(fields: [absenceId], references: [id], onDelete: Cascade)
+  kind         String
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime         @default(now())
+  contractId String?
+  contract   EmployeeContract? @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  @@index([employeeId])
+}
+
+// Contrato laboral de un empleado (puede haber varios: historial)
+model EmployeeContract {
+  id           String             @id @default(cuid())
+  employeeId   String
+  employee     Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind         String? // tipo: indefinido, temporal, obra y servicio...
+  startDate    DateTime
+  endDate      DateTime? // vacío = indefinido
+  salaryCents  Int? // importe en céntimos, según salaryPeriod
+  salaryPeriod String             @default("MONTHLY") // MONTHLY | ANNUAL
+  payments     Int                @default(12) // número de pagas (12, 14...)
+  gross        Boolean            @default(true) // true = bruto, false = neto
+  notes        String?
+  documents    EmployeeDocument[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([employeeId])
+}
+
+// Presupuesto pedido para una obra o una avería (solo administración, salvo que se comparta)
+model Quote {
+  id            String          @id @default(cuid())
+  communityId   String
+  community     Community       @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  workId        String?
+  work          Work?           @relation(fields: [workId], references: [id], onDelete: Cascade)
+  incidentId    String?
+  incident      Incident?       @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  supplierId    String? // si es proveedor nuestro, el contacto se lee de su ficha
+  supplier      Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  companyName   String? // nombre de la empresa (copia por si se borra el proveedor)
+  contactName   String? // solo si no es proveedor
+  phones        String[] // solo si no es proveedor
+  emails        String[] // solo si no es proveedor
+  startDate     DateTime? // cuándo puede empezar
+  durationValue Int?
+  durationUnit  String          @default("DAYS") // DAYS | WEEKS | MONTHS
+  amountCents   Int?
+  status        String          @default("REQUESTED") // REQUESTED | RECEIVED | ACCEPTED | REJECTED
+  notes         String?
+  visibility    String          @default("ADMIN") // ADMIN | COMMUNITY | PRESIDENT | OWNERS
+  owners        Owner[]         @relation("QuoteOwners") // para visibility = OWNERS
+  documents     QuoteDocument[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([workId])
+  @@index([incidentId])
+  @@index([communityId])
+}
+
+// Documento de un presupuesto (el archivo va cifrado en storage/quotes)
+model QuoteDocument {
+  id           String   @id @default(cuid())
+  quoteId      String
+  quote        Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime @default(now())
 }

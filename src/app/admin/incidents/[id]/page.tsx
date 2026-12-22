@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireAdminOrRedirect } from "@/lib/guards";
 import ConfirmButton from "@/components/ConfirmButton";
 import StatusBadge from "@/components/StatusBadge";
 import AttachmentList from "@/components/AttachmentList";
+import QuotesSection from "@/app/admin/quotes/QuotesSection";
 import { card, input, btnPrimary, btnDanger } from "@/components/ui";
 import {
   VISIBILITIES,
@@ -28,6 +30,7 @@ export default async function AdminIncidentPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
+  await requireAdminOrRedirect();
   const { id } = await params;
   const { error, saved } = await searchParams;
 
@@ -237,6 +240,13 @@ export default async function AdminIncidentPage({
         )}
       </div>
 
+      {/* Presupuestos pedidos para esta avería (solo administración, salvo que se compartan) */}
+      <QuotesSection
+        kind="incident"
+        id={inc.id}
+        communityId={inc.communityId}
+      />
+
       {/* Averías pendientes: aprobar o rechazar */}
       {pending && (
         <>
@@ -353,55 +363,3 @@ export default async function AdminIncidentPage({
           </label>
           <label className="space-y-1">
             <span className="text-sm">Estado</span>
-            <select name="status" defaultValue={inc.status} className={input}>
-              {CONFIRMED_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {INCIDENT_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-sm">Quién puede verla</span>
-            <select
-              name="visibility"
-              defaultValue={inc.visibility}
-              className={input}
-            >
-              {VISIBILITIES.map((v) => (
-                <option key={v} value={v}>
-                  {VISIBILITY_LABELS[v]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <SupplierSelect
-            suppliers={supplierOptions}
-            defaultValue={inc.supplierId}
-          />
-          <label className="space-y-1 md:col-span-2">
-            <span className="text-sm">Nota para el vecino (opcional)</span>
-            <input
-              name="note"
-              defaultValue={inc.reviewNote ?? ""}
-              maxLength={500}
-              className={input}
-            />
-          </label>
-          <div className="md:col-span-2">
-            <button className={btnPrimary}>Guardar cambios</button>
-          </div>
-        </form>
-      )}
-
-      <form action={deleteIncident.bind(null, id)}>
-        <ConfirmButton
-          message="¿Eliminar esta avería y sus archivos? No se puede deshacer."
-          className={btnDanger}
-        >
-          Eliminar avería
-        </ConfirmButton>
-      </form>
-    </div>
-  );
-}

@@ -1,4 +1,4 @@
-// Detalle de una obra: resumen, proveedor y contacto, edición y documentos cifrados.
+// Detalle de una obra: resumen, proveedor y contacto, presupuestos, edición y documentos cifrados.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminOrRedirect } from "@/lib/guards";
@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import ConfirmButton from "@/components/ConfirmButton";
 import { card, btnPrimary, btnDanger } from "@/components/ui";
 import WorkBudgetSummary from "./WorkBudgetSummary";
+import QuotesSection from "@/app/admin/quotes/QuotesSection";
 import {
   WORK_FLAG_LABELS,
   WORK_FLAG_DOT,
@@ -188,6 +189,9 @@ export default async function WorkPage({
           {work.updatedAt.toLocaleDateString("es-ES")}
         </p>
       </div>
+
+      {/* Presupuestos pedidos para esta obra (solo administración, salvo que se compartan) */}
+      <QuotesSection kind="work" id={work.id} communityId={work.communityId} />
 
       {/* Edición */}
       <WorkForm

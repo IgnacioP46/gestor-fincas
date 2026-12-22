@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Hammer,
   FileSignature,
+  Users,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -16,6 +17,7 @@ import { countExpiringContracts } from "@/lib/contracts";
 import CommunityForm from "../CommunityForm";
 import { updateCommunity, deleteCommunity } from "../actions";
 import { setBoard, generateUnits } from "./units/actions";
+import { countAbsentToday } from "@/lib/staff";
 
 // Orden de plantas: bajo, local, 1, 2, 3... (lo raro al final)
 const floorRank = (f: string) =>
@@ -50,6 +52,7 @@ export default async function CommunityPage({
           inspections: true,
           works: true,
           contracts: true,
+          employees: true,
         },
       },
     },
@@ -58,6 +61,7 @@ export default async function CommunityPage({
 
   // Contratos que vencen en 30 días o menos (o ya vencidos): aviso de la tarjeta
   const expiringContracts = await countExpiringContracts(id);
+  const absentToday = await countAbsentToday(id);
 
   // Pisos ordenados: bajo, local, 1, 2, 3... y por puerta dentro de cada planta
   const units = [...community.units].sort(
@@ -187,6 +191,25 @@ export default async function CommunityPage({
           Cambios guardados.
         </p>
       )}
+
+      {/* Personal: con aviso si hay alguien ausente hoy */}
+      <Link
+        href={`/admin/communities/${id}/staff`}
+        className={`${card} flex items-center gap-3 p-4 hover:bg-slate-50`}
+      >
+        <Users className="text-indigo-500" />
+        <div>
+          <p className="font-medium">Personal</p>
+          <p className="text-xs text-slate-500">
+            {community._count.employees} empleados
+          </p>
+          {absentToday > 0 && (
+            <p className="text-xs font-semibold text-amber-600">
+              {absentToday} ausente{absentToday > 1 ? "s" : ""} hoy
+            </p>
+          )}
+        </div>
+      </Link>
 
       {/* Datos de la comunidad */}
       <CommunityForm
