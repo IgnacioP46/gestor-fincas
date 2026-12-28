@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { adminContext, isSuperEmail } from "@/lib/admin-tasks";
+import { checkPassword } from "@/lib/password-policy";
+import { audit } from "@/lib/audit";
 
 export type TeamFormState = { error?: string };
 
@@ -37,12 +39,14 @@ export async function createAdmin(
   _prev: TeamFormState,
   formData: FormData,
 ): Promise<TeamFormState> {
-  await requireSuper();
+  const me = await requireSuper();
 
   const email = emailSchema.safeParse(formData.get("email"));
   if (!email.success) return { error: email.error.issues[0].message };
   const pass = passSchema.safeParse(formData.get("password"));
   if (!pass.success) return { error: pass.error.issues[0].message };
+  const weak = checkPassword(pass.data, email.data);
+  if (weak) return { error: weak };
 
   const exists = await prisma.user.findUnique({
     where: { email: email.data },
@@ -58,6 +62,7 @@ export async function createAdmin(
       status: "ACTIVE",
     },
   });
+  await audit("ADMIN_CREATED", { userId: me.userId, target: email.data });
   revalidatePath("/admin/team");
   return done(
     "Administrador creado. Comunícale su contraseña inicial por un medio seguro.",
@@ -92,6 +97,10 @@ export async function setAdminStatus(
   const me = await requireSuper();
   const t = await loadTarget(id, me.userId);
   await prisma.user.update({ where: { id: t.id }, data: { status } });
+  await audit(status === "DISABLED" ? "ADMIN_DISABLED" : "ADMIN_ENABLED", {
+    userId: me.userId,
+    target: t.email,
+  });
   revalidatePath("/admin/team");
   done(status === "DISABLED" ? "Cuenta desactivada" : "Cuenta reactivada");
 }
@@ -102,11 +111,35 @@ export async function resetAdminPassword(id: string, formData: FormData) {
   const t = await loadTarget(id, me.userId);
   const pass = passSchema.safeParse(formData.get("password"));
   if (!pass.success) return fail(pass.error.issues[0].message);
+  const weak = checkPassword(pass.data, t.email);
+  if (weak) return fail(weak);
   await prisma.user.update({
     where: { id: t.id },
-    data: { passwordHash: await bcrypt.hash(pass.data, 12) },
+    data: {
+      passwordHash: await bcrypt.hash(pass.data, 12),
+      sessionVersion: { increment: 1 }, // cierra sus sesiones abiertas
+    },
   });
+  await audit("ADMIN_PASSWORD_RESET", { userId: me.userId, target: t.email });
   done("Contraseña cambiada");
+}
+
+// ---------- Quitar la doble verificación (p. ej. si pierde el móvil) ----------
+export async function resetAdminTotp(id: string) {
+  const me = await requireSuper();
+  const t = await loadTarget(id, me.userId);
+  await prisma.user.update({
+    where: { id: t.id },
+    data: {
+      totpEnabled: false,
+      totpSecretEnc: null,
+      recoveryHashes: [],
+      totpLastStep: 0,
+      sessionVersion: { increment: 1 },
+    },
+  });
+  await audit("ADMIN_2FA_RESET", { userId: me.userId, target: t.email });
+  done("Doble verificación quitada. Deberá activarla de nuevo.");
 }
 
 // ---------- Eliminar ----------
@@ -121,6 +154,7 @@ export async function deleteAdmin(id: string) {
       "No se puede eliminar: tiene documentos o datos asociados. Desactívalo en su lugar.",
     );
   }
+  await audit("ADMIN_DELETED", { userId: me.userId, target: t.email });
   revalidatePath("/admin/team");
   done("Administrador eliminado");
 }

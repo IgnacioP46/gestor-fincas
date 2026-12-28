@@ -14,9 +14,10 @@ const geistMono = Geist_Mono({
 
 // El icono de la pestaña lo toma Next.js automáticamente de src/app/icon.png
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
   title: {
     default: "ADGES Administración de Fincas",
-    template: "%s · ADGES",
+    template: "%s",
   },
   description: "ADGES Administración de Fincas",
 };

@@ -7,20 +7,20 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/guards";
 import { encrypt, normalizeDni } from "@/lib/crypto";
-import { normalizeFloor } from "@/lib/units"; // NUEVO: "0" -> "bajo", "local..." -> "local"
+import { normalizeFloor } from "@/lib/units"; // "0" -> "bajo", "local..." -> "local"
 
 const email = z.string().trim().email("Email no válido").or(z.literal(""));
 
 // Validación del formulario de piso (alta y edición)
 const unitSchema = z
   .object({
-    // NUEVO: la planta se normaliza al validar ("0" pasa a "bajo")
+    // La planta se normaliza al validar ("0" pasa a "bajo")
     floor: z
       .string()
       .trim()
       .min(1, "Planta obligatoria")
       .transform(normalizeFloor),
-    // NUEVO: la puerta puede ir vacía (locales y pisos sin letra)
+    // La puerta puede ir vacía (locales y pisos sin letra)
     door: z.string().trim(),
     coefficient: z
       .string()
@@ -78,19 +78,37 @@ async function resolveOwner(
     return o;
   }
 
-  if (!d.firstName || !d.lastName || normalizeDni(d.dni).length < 8) {
-    throw new UserError("Rellena nombre, apellidos y DNI del propietario");
+  // Solo nombre y apellidos son obligatorios: DNI, IBAN, email y teléfono pueden faltar
+  if (!d.firstName || !d.lastName) {
+    throw new UserError("Rellena nombre y apellidos del propietario");
+  }
+  const dniNorm = normalizeDni(d.dni);
+  if (dniNorm && dniNorm.length < 8) {
+    throw new UserError(
+      "El DNI no parece completo (déjalo vacío si aún no lo tienes)",
+    );
   }
   const data = {
     firstName: d.firstName,
     lastName: d.lastName,
     email: d.email || null,
     phone: d.phone || null,
-    iban: d.iban ? encrypt(d.iban) : null, // IBAN cifrado
-    dni: encrypt(normalizeDni(d.dni)), // DNI cifrado
+    iban: d.iban ? encrypt(d.iban) : null,
   };
-  if (d.ownerId) return tx.owner.update({ where: { id: d.ownerId }, data });
-  return tx.owner.create({ data: { ...data, code: await nextOwnerCode(tx) } });
+  if (d.ownerId) {
+    // Al editar, si el DNI viene vacío NO se borra el que ya había
+    return tx.owner.update({
+      where: { id: d.ownerId },
+      data: dniNorm ? { ...data, dni: encrypt(dniNorm) } : data,
+    });
+  }
+  return tx.owner.create({
+    data: {
+      ...data,
+      dni: dniNorm ? encrypt(dniNorm) : null,
+      code: await nextOwnerCode(tx),
+    },
+  });
 }
 
 // Crea, actualiza o borra el inquilino del piso
@@ -261,9 +279,9 @@ export async function generateUnits(communityId: string, formData: FormData) {
       .map((s) => s.trim())
       .filter(Boolean);
 
-  // NUEVO: cada planta se normaliza ("0" -> "bajo", "local 1" -> "local")
+  // Cada planta se normaliza ("0" -> "bajo", "local 1" -> "local")
   const floors = [...new Set(list("floors").map(normalizeFloor))];
-  // NUEVO: las puertas son opcionales; si no hay ninguna se crea un piso por planta, sin puerta
+  // Las puertas son opcionales; si no hay ninguna se crea un piso por planta, sin puerta
   const doorsRaw = [...new Set(list("doors"))];
   const doors = doorsRaw.length > 0 ? doorsRaw : [""];
 

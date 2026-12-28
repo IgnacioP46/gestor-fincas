@@ -1,0 +1,15 @@
+# ADGES Administración de Fincas
+
+> Administración de fincas y comunidades de propietarios en Madrid. Oficina en Chamberí. Empresa familiar.
+
+- Dirección: Calle de Nicasio Gallego, 17, 1ºB, 28010 Madrid (Chamberí)
+- Teléfono: +34 914 463 700
+- Email: adges.admf@gmail.com
+- Zona de trabajo: Chamberí y distritos colindantes (Centro, Salamanca, Chamartín, Tetuán, Moncloa-Aravaca, Retiro, Arganzuela) y toda la ciudad de Madrid
+- Servicios: administración de fincas, reparaciones, mantenimiento, gestión contable y documental, representación legal
+
+## Páginas
+- Inicio y preguntas frecuentes: /
+- Servicios: /servicios
+- Administrador de fincas en Chamberí: /administrador-fincas-chamberi
+- Contacto y presupuesto: /contacto

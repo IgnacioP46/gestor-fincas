@@ -12,6 +12,7 @@ import { STORAGE_DIR, filePathFor } from "@/lib/storage";
 import { CATEGORIES, VISIBILITIES } from "@/lib/labels";
 import { encryptBuffer, encrypt } from "@/lib/crypto";
 import { extractFileText } from "@/lib/extract";
+import { audit } from "@/lib/audit";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 
@@ -46,6 +47,13 @@ export async function uploadDocument(communityId: string, formData: FormData) {
     fail("El archivo no es un PDF válido");
   if (ext === ".csv" && buf.includes(0))
     fail("El archivo no es un CSV de texto válido");
+
+  // La comunidad debe existir
+  const community = await prisma.community.findUnique({
+    where: { id: communityId },
+    select: { id: true },
+  });
+  if (!community) fail("Comunidad no válida");
 
   // Piso: obligatorio si la visibilidad es UNIT, y debe ser de esta comunidad
   let unitId: string | null = null;
@@ -86,18 +94,30 @@ export async function uploadDocument(communityId: string, formData: FormData) {
     throw e;
   }
 
+  await audit("DOCUMENT_UPLOAD", {
+    userId: session.user.id,
+    email: session.user.email,
+    target: d.title,
+    detail: `${d.category} · ${d.visibility}`,
+  });
+
   revalidatePath(base);
   redirect(`${base}?saved=1`);
 }
 
 export async function deleteDocument(communityId: string, docId: string) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const doc = await prisma.document.findFirst({
     where: { id: docId, communityId },
   });
   if (doc) {
     await prisma.document.delete({ where: { id: doc.id } });
     await unlink(filePathFor(doc.storagePath)).catch(() => {});
+    await audit("DOCUMENT_DELETE", {
+      userId: session.user.id,
+      email: session.user.email,
+      target: doc.title,
+    });
   }
   revalidatePath(`/admin/communities/${communityId}/documents`);
   redirect(`/admin/communities/${communityId}/documents`);

@@ -56,17 +56,28 @@ export default async function PortalLayout({
             Consultas
             <Dot n={news?.surveys ?? 0} />
           </Link>
+          <Link href="/portal/returns" className="hover:text-white">
+            Devoluciones
+          </Link>
+          <Link href="/portal/asistente" className="hover:text-white">
+            Asistente
+          </Link>
         </nav>
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/login" });
-          }}
-        >
-          <button className="text-sm underline">
-            Salir ({session.user.email})
-          </button>
-        </form>
+        <div className="flex items-center gap-4 text-sm">
+          <Link href="/account/security" className="underline hover:text-white">
+            Mi seguridad
+          </Link>
+          <form
+            action={async () => {
+              "use server";
+              await signOut({ redirectTo: "/login" });
+            }}
+          >
+            <button className="text-sm underline">
+              Salir ({session.user.email})
+            </button>
+          </form>
+        </div>
       </header>
 
       {/* Franja de novedades: desaparece al entrar en cada sección */}

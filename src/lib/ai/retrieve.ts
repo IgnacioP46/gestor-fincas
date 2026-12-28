@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/crypto";
 import { CATEGORY_LABELS } from "@/lib/labels";
+import { ownerDocumentFilter, ownerSheetFilter } from "@/lib/documents";
 
 export type Chunk = { title: string; href: string; text: string };
 
@@ -157,4 +158,46 @@ export function selectChunks(
     total += c.text.length;
   }
   return picked;
+}
+
+// Fragmentos que un PROPIETARIO puede ver (mismos filtros que su portal).
+export async function loadOwnerChunks(userId: string): Promise<Chunk[]> {
+  const [docFilter, sheetFilter] = await Promise.all([
+    ownerDocumentFilter(userId),
+    ownerSheetFilter(userId),
+  ]);
+  if (!docFilter || !sheetFilter) return [];
+
+  const [docs, sheets] = await Promise.all([
+    prisma.document.findMany({
+      where: { AND: [docFilter, { text: { not: null } }] },
+      select: {
+        id: true,
+        title: true,
+        category: true,
+        text: true,
+        community: { select: { name: true } },
+      },
+    }),
+    prisma.accountSheet.findMany({
+      where: sheetFilter,
+      include: { community: { select: { name: true } } },
+    }),
+  ]);
+
+  const chunks: Chunk[] = [];
+  for (const d of docs) {
+    const text = safeDecrypt(d.text!);
+    if (!text) continue;
+    const title = `${d.title} (${CATEGORY_LABELS[d.category]}) · ${d.community.name}`;
+    for (const t of splitText(text))
+      chunks.push({ title, href: `/api/documents/${d.id}`, text: t });
+  }
+  for (const s of sheets) {
+    const title = `Cuentas: ${s.title}${s.year ? ` (${s.year})` : ""} · ${s.community.name}`;
+    for (const t of sheetChunks(s.columns as string[], s.rows as string[][])) {
+      chunks.push({ title, href: `/portal/accounts/${s.id}`, text: t });
+    }
+  }
+  return chunks;
 }

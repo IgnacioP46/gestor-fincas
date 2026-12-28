@@ -7,7 +7,7 @@ async function main() {
   let o = 0,
     t = 0;
   for (const owner of await prisma.owner.findMany()) {
-    if (isEncrypted(owner.dni)) continue;
+    if (!owner.dni) continue; // propietarios sin DNI: nada que cifrar
     await prisma.owner.update({
       where: { id: owner.id },
       data: { dni: encrypt(normalizeDni(owner.dni)) },

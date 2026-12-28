@@ -46,9 +46,11 @@ export default async function WorkAccountsPage({
   const remaining = budget == null ? null : budget - paid;
 
   // Lo que queda tras cada pago, en orden de fecha
-  let acc = 0;
-  const rows = work.payments.map((p) => {
-    acc += p.amountCents;
+  const rows = work.payments.map((p, i) => {
+    // saldo acumulado hasta este pago
+    const acc = work.payments
+      .slice(0, i + 1)
+      .reduce((sum, x) => sum + x.amountCents, 0);
     return { ...p, left: budget == null ? null : budget - acc };
   });
 

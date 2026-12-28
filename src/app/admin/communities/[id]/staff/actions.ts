@@ -374,7 +374,11 @@ const contractSchema = z.object({
   endDate: z.string().trim(),
   salary: z.string().trim(),
   period: z.enum(["MONTHLY", "ANNUAL"]),
-  payments: z.coerce.number().int("Las pagas deben ser un número entero").min(1, "Las pagas deben estar entre 1 y 16").max(16, "Las pagas deben estar entre 1 y 16"),
+  payments: z.coerce
+    .number()
+    .int("Las pagas deben ser un número entero")
+    .min(1, "Las pagas deben estar entre 1 y 16")
+    .max(16, "Las pagas deben estar entre 1 y 16"),
   gross: z.enum(["GROSS", "NET"]),
   notes: z.string().trim().max(1000, "La nota es demasiado larga"),
 });
@@ -387,7 +391,8 @@ function parseContractFields(formData: FormData) {
   if (!start) return { error: "Indica la fecha de inicio del contrato" };
   const end = parseDateInput(p.data.endDate);
   if (p.data.endDate && !end) return { error: "Fecha de fin no válida" };
-  if (end && end < start) return { error: "La fecha de fin no puede ser anterior a la de inicio" };
+  if (end && end < start)
+    return { error: "La fecha de fin no puede ser anterior a la de inicio" };
   const money = parseEuros(p.data.salary);
   if ("error" in money) return { error: money.error };
 
@@ -405,20 +410,31 @@ function parseContractFields(formData: FormData) {
   };
 }
 
-export async function addEmployeeContract(communityId: string, employeeId: string, formData: FormData) {
+export async function addEmployeeContract(
+  communityId: string,
+  employeeId: string,
+  formData: FormData,
+) {
   await ownEmployee(communityId, employeeId);
   const fail = (m: string) => failTo(communityId, employeeId, m);
 
   const r = parseContractFields(formData);
-  if ("error" in r) return fail(r.error);
+  if ("error" in r) return fail(r.error ?? "Datos no válidos");
   const prep = await prepareFiles(formData); // se validan antes de crear nada
-  if ("error" in prep) return fail(prep.error);
+  if ("error" in prep)
+    return fail(prep.error ?? "Error al preparar los archivos");
 
   let stored: StoredFile[] = [];
   try {
     stored = await writeFiles(prep.files);
     await prisma.employeeContract.create({
-      data: { ...r.data, employeeId, documents: { create: stored.map((s) => ({ ...s, employeeId, kind: "CONTRACT" })) } },
+      data: {
+        ...r.data,
+        employeeId,
+        documents: {
+          create: stored.map((s) => ({ ...s, employeeId, kind: "CONTRACT" })),
+        },
+      },
     });
   } catch {
     await removeStored(stored);
@@ -428,33 +444,57 @@ export async function addEmployeeContract(communityId: string, employeeId: strin
   redirect(`${back(communityId, employeeId)}?saved=1`);
 }
 
-export async function updateEmployeeContract(communityId: string, employeeId: string, contractId: string, formData: FormData) {
+export async function updateEmployeeContract(
+  communityId: string,
+  employeeId: string,
+  contractId: string,
+  formData: FormData,
+) {
   await ownEmployee(communityId, employeeId);
   const fail = (m: string) => failTo(communityId, employeeId, m);
 
   const r = parseContractFields(formData);
-  if ("error" in r) return fail(r.error);
-  const done = await prisma.employeeContract.updateMany({ where: { id: contractId, employeeId }, data: r.data });
+  if ("error" in r) return fail(r.error ?? "Datos no válidos");
+  const done = await prisma.employeeContract.updateMany({
+    where: { id: contractId, employeeId },
+    data: r.data,
+  });
   if (done.count === 0) return fail("El contrato ya no existe");
   refresh(communityId, employeeId);
   redirect(`${back(communityId, employeeId)}?saved=1`);
 }
 
-export async function deleteEmployeeContract(communityId: string, employeeId: string, contractId: string) {
+export async function deleteEmployeeContract(
+  communityId: string,
+  employeeId: string,
+  contractId: string,
+) {
   await ownEmployee(communityId, employeeId);
-  const docs = await prisma.employeeDocument.findMany({ where: { contractId, employeeId } });
-  await prisma.employeeContract.deleteMany({ where: { id: contractId, employeeId } });
+  const docs = await prisma.employeeDocument.findMany({
+    where: { contractId, employeeId },
+  });
+  await prisma.employeeContract.deleteMany({
+    where: { id: contractId, employeeId },
+  });
   await removeStored(docs); // también del disco
   refresh(communityId, employeeId);
   redirect(back(communityId, employeeId));
 }
 
 /** Documentos de un contrato que ya existe. */
-export async function uploadEmployeeContractDocs(communityId: string, employeeId: string, contractId: string, formData: FormData) {
+export async function uploadEmployeeContractDocs(
+  communityId: string,
+  employeeId: string,
+  contractId: string,
+  formData: FormData,
+) {
   await ownEmployee(communityId, employeeId);
   const fail = (m: string) => failTo(communityId, employeeId, m);
 
-  const c = await prisma.employeeContract.findFirst({ where: { id: contractId, employeeId }, select: { id: true } });
+  const c = await prisma.employeeContract.findFirst({
+    where: { id: contractId, employeeId },
+    select: { id: true },
+  });
   if (!c) return fail("El contrato ya no existe");
   const prep = await prepareFiles(formData);
   if ("error" in prep) return fail(prep.error);
@@ -463,7 +503,14 @@ export async function uploadEmployeeContractDocs(communityId: string, employeeId
   let stored: StoredFile[] = [];
   try {
     stored = await writeFiles(prep.files);
-    await prisma.employeeDocument.createMany({ data: stored.map((s) => ({ ...s, employeeId, kind: "CONTRACT", contractId })) });
+    await prisma.employeeDocument.createMany({
+      data: stored.map((s) => ({
+        ...s,
+        employeeId,
+        kind: "CONTRACT",
+        contractId,
+      })),
+    });
   } catch {
     await removeStored(stored);
     return fail("No se pudieron guardar los archivos");

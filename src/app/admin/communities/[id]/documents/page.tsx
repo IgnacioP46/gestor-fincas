@@ -76,7 +76,7 @@ export default async function DocumentsPage({
         </label>
         <label className="space-y-1">
           <span className="text-sm">
-            Piso (obligatorio si es "Solo el propietario de un piso")
+            Piso (obligatorio si es &quot;Solo el propietario de un piso&quot;)
           </span>
           <select name="unitId" className={input} defaultValue="">
             <option value="">— Ninguno —</option>

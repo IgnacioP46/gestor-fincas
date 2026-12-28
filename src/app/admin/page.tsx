@@ -53,7 +53,7 @@ function Stat({
   return (
     <Link
       href={href}
-      className={`${card} block p-4 hover:bg-slate-50 ${hot.box}`}
+      className={`${card} block min-w-0 break-words p-4 hover:bg-slate-50 ${hot.box}`}
     >
       <p className="text-xs text-slate-500">{label}</p>
       <p className={`text-2xl font-semibold ${hot.num}`}>{n}</p>
@@ -324,7 +324,7 @@ export default async function AdminDashboard({
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Tablero de tareas */}
-        <section className="space-y-4 lg:col-span-2">
+        <section className="min-w-0 space-y-4 lg:col-span-2">
           <div className="flex flex-wrap gap-2">
             {tabs.map((t) => (
               <Link
@@ -394,9 +394,12 @@ export default async function AdminDashboard({
             <button className={btnPrimary}>Añadir</button>
           </form>
 
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {columns.map((c) => (
-              <div key={c} className="space-y-2 rounded-xl bg-slate-100 p-3">
+              <div
+                key={c}
+                className="min-w-0 space-y-2 rounded-xl bg-slate-100 p-3"
+              >
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {TASK_STATUS_LABELS[c]} ({byStatus(c).length})
                 </p>
@@ -445,7 +448,7 @@ export default async function AdminDashboard({
         </section>
 
         {/* Barra lateral: lo que está cerca de caducar o es urgente */}
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <section className={`${card} space-y-2 p-4`}>
             <h2 className="font-medium">Contratos por vencer</h2>
             {expiringContracts.length === 0 ? (

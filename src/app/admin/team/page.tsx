@@ -14,6 +14,7 @@ import {
   createAdmin,
   setAdminStatus,
   resetAdminPassword,
+  resetAdminTotp,
   deleteAdmin,
 } from "./actions";
 
@@ -112,6 +113,14 @@ export default async function TeamPage({
 
               {!locked && (
                 <div className="flex flex-wrap items-start gap-3">
+                  <form action={resetAdminTotp.bind(null, a.id)}>
+                    <ConfirmButton
+                      message={`¿Quitar la doble verificación de ${a.email}? Tendrá que activarla de nuevo.`}
+                      className={btnSecondary}
+                    >
+                      Quitar doble verificación
+                    </ConfirmButton>
+                  </form>
                   {a.status === "ACTIVE" ? (
                     <form action={setAdminStatus.bind(null, a.id, "DISABLED")}>
                       <ConfirmButton

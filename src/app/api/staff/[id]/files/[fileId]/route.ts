@@ -4,13 +4,15 @@ import { requireAdmin } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { decryptBuffer } from "@/lib/crypto";
 import { staffFilePath } from "@/lib/staff";
+import { audit } from "@/lib/audit";
 
 export async function GET(
   _req: Request,
   ctx: { params: Promise<{ id: string; fileId: string }> },
 ) {
+  let session;
   try {
-    await requireAdmin();
+    session = await requireAdmin();
   } catch {
     return new Response("No autorizado", { status: 401 });
   }
@@ -22,6 +24,15 @@ export async function GET(
   if (!doc) return new Response("No encontrado", { status: 404 });
 
   const plain = decryptBuffer(await readFile(staffFilePath(doc.storagePath)));
+
+  // Queda anotado quién abrió el documento (sobre todo los médicos)
+  await audit("STAFF_DOC_DOWNLOAD", {
+    userId: session.user.id,
+    email: session.user.email,
+    target: doc.originalName,
+    detail: `${doc.kind} · empleado ${id}`,
+  });
+
   return new Response(new Uint8Array(plain), {
     headers: {
       "Content-Type": doc.mimeType,

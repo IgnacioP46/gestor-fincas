@@ -86,7 +86,7 @@ export default function SheetEditor({
         </label>
         <label className="space-y-1 col-span-2">
           <span className="text-sm">
-            Piso (solo si es "Solo el propietario de un piso")
+            Piso (obligatorio si es &quot;Solo el propietario de un piso&quot;)
           </span>
           <select name="unitId" defaultValue={initial.unitId} className={input}>
             <option value="">— Ninguno —</option>

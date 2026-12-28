@@ -14,6 +14,9 @@ import {
   MessageSquareText,
   Users,
   Sparkles,
+  Contact,
+  ShieldCheck,
+  Hourglass,
 } from "lucide-react";
 
 // Entradas del menú. "badge" indica qué contador mostrar (si lo hay).
@@ -59,8 +62,21 @@ const links = [
     badge: "requests" as const,
   },
   { href: "/admin/suppliers", label: "Proveedores", icon: Truck },
+  { href: "/admin/agenda", label: "Agenda", icon: Contact },
   { href: "/admin/ai", label: "Asistente IA", icon: Sparkles },
   { href: "/admin/team", label: "Equipo", icon: Users, superOnly: true },
+  {
+    href: "/admin/retention",
+    label: "Caducidades",
+    icon: Hourglass,
+    superOnly: true,
+  },
+  {
+    href: "/admin/audit",
+    label: "Seguridad",
+    icon: ShieldCheck,
+    superOnly: true,
+  },
 ];
 
 // Círculo con número

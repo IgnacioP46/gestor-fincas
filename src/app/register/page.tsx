@@ -46,10 +46,11 @@ export default async function RegisterPage({
         <div className={`${card} w-full max-w-sm space-y-4 p-8`}>
           {/* Logo y título */}
           <div className="text-center">
-            <BrandLogo className="h-20 w-auto" />
-            <h1 className="mt-3 text-xl font-semibold">
-              Registro de propietarios
-            </h1>
+            {/* Logo sobre fondo negro para que se lean las letras */}
+            <span className="mb-3 inline-block rounded-lg bg-black px-4 py-2">
+              <BrandLogo className="h-20 w-auto" />
+            </span>
+            <p className="text-sm text-slate-500">Solicita tu acceso</p>
           </div>
 
           {done ? (
@@ -68,15 +69,22 @@ export default async function RegisterPage({
             </div>
           ) : (
             <>
-              {/* Error de validación (correo repetido, contraseña corta...) */}
+              {/* Error de validación (correo repetido, contraseña débil...) */}
               {error && (
-                <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                <p
+                  role="alert"
+                  className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+                >
                   {error}
                 </p>
               )}
 
               {/* Formulario: correo, contraseña y desplegables comunidad/piso */}
               <RegisterForm communities={communities} action={registerOwner} />
+              <p className="text-xs text-slate-500">
+                La contraseña debe tener al menos 10 caracteres, con letras y
+                números.
+              </p>
 
               <Link
                 href="/login"

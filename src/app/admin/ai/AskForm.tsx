@@ -7,10 +7,16 @@ type Source = { title: string; href: string };
 
 export default function AskForm({
   communities,
+  initialCommunityId,
 }: {
   communities: { id: string; name: string }[];
+  initialCommunityId?: string;
 }) {
-  const [communityId, setCommunityId] = useState(communities[0]?.id ?? "");
+  const [communityId, setCommunityId] = useState(
+    initialCommunityId && communities.some((c) => c.id === initialCommunityId)
+      ? initialCommunityId
+      : (communities[0]?.id ?? ""),
+  );
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState("");
@@ -46,7 +52,10 @@ export default function AskForm({
 
   return (
     <div className="space-y-4">
-      <form onSubmit={ask} className="bg-white p-6 rounded-xl shadow space-y-4">
+      <form
+        onSubmit={ask}
+        className="bg-white p-4 sm:p-6 rounded-xl shadow space-y-4"
+      >
         <label className="space-y-1 block">
           <span className="text-sm">Comunidad</span>
           <select
@@ -84,14 +93,14 @@ export default function AskForm({
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {answer && (
-        <div className="bg-white p-6 rounded-xl shadow space-y-3">
-          <p className="whitespace-pre-wrap text-sm">{answer}</p>
+        <div className="bg-white p-4 sm:p-6 rounded-xl shadow space-y-3">
+          <p className="whitespace-pre-wrap break-words text-sm">{answer}</p>
           {sources.length > 0 && (
             <div className="text-sm border-t pt-3">
               <p className="font-medium">Fuentes consultadas</p>
               <ul className="list-disc pl-5">
                 {sources.map((s) => (
-                  <li key={s.href}>
+                  <li key={s.href} className="break-words">
                     {s.href.startsWith("/api/") ? (
                       <a href={s.href} target="_blank" className="underline">
                         {s.title}

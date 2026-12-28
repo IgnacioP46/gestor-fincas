@@ -47,11 +47,11 @@ export default function TaskCard({
 
   return (
     <div
-      className={`space-y-2 rounded-lg border bg-white p-3 text-sm ${task.urgent ? "border-red-300 ring-1 ring-red-200" : "border-slate-200"}`}
+      className={`min-w-0 space-y-2 rounded-lg border bg-white p-3 text-sm ${task.urgent ? "border-red-300 ring-1 ring-red-200" : "border-slate-200"}`}
     >
       <div className="flex items-start justify-between gap-2">
         <p
-          className={`font-medium ${status === "DONE" ? "text-slate-400 line-through" : ""}`}
+          className={`min-w-0 flex-1 break-words font-medium ${status === "DONE" ? "text-slate-400 line-through" : ""}`}
         >
           {task.urgent && (
             <span className="mr-1 text-xs font-semibold text-red-600">
@@ -60,7 +60,7 @@ export default function TaskCard({
           )}
           {task.title}
         </p>
-        <span className="flex shrink-0 gap-1">
+        <span className="flex shrink-0 gap-0.5">
           <form action={toggleUrgent.bind(null, task.id)}>
             <button
               aria-label="Marcar o quitar urgente"
@@ -100,7 +100,7 @@ export default function TaskCard({
         </span>
       </div>
 
-      <p className="text-xs text-slate-500">
+      <p className="break-words text-xs text-slate-500">
         {task.isPrivate && "🔒 Privada · "}
         {task.dueDate && (
           <span className={overdue ? "font-semibold text-red-600" : ""}>
@@ -122,7 +122,7 @@ export default function TaskCard({
       </div>
 
       {/* Coger o pasar la tarea */}
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         {!mine && (
           <form action={claimTask.bind(null, task.id)}>
             <button className="rounded border border-indigo-200 px-2 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">
@@ -132,13 +132,13 @@ export default function TaskCard({
         )}
         <form
           action={assignTask.bind(null, task.id)}
-          className="flex items-center gap-1"
+          className="flex min-w-0 max-w-full flex-1 items-center gap-1"
         >
           <select
             name="to"
             required
             defaultValue=""
-            className="rounded border border-slate-200 px-1 py-0.5 text-xs"
+            className="min-w-0 flex-1 rounded border border-slate-200 px-1 py-0.5 text-xs"
           >
             <option value="" disabled>
               Pasar a…
@@ -151,7 +151,7 @@ export default function TaskCard({
                 </option>
               ))}
           </select>
-          <button className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50">
+          <button className="shrink-0 rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50">
             Pasar
           </button>
         </form>

@@ -9,9 +9,9 @@ import BrandFooter from "@/components/BrandFooter";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; reset?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, reset } = await searchParams;
 
   async function login(formData: FormData) {
     "use server";
@@ -19,6 +19,7 @@ export default async function LoginPage({
       await signIn("credentials", {
         email: formData.get("email"),
         password: formData.get("password"),
+        code: formData.get("code"),
         redirectTo: "/dashboard",
       });
     } catch (e) {
@@ -32,13 +33,25 @@ export default async function LoginPage({
       <main className="flex flex-1 items-center justify-center p-4">
         <div className={`${card} w-full max-w-sm space-y-5 p-8`}>
           <div className="text-center">
-            <BrandLogo className="mx-auto h-24 w-auto" />
+            {/* Logo sobre fondo negro para que se lean las letras */}
+            <span className="mb-3 inline-block rounded-lg bg-black px-4 py-2">
+              <BrandLogo className="h-20 w-auto" />
+            </span>
             <p className="text-sm text-slate-500">Accede a tu cuenta</p>
           </div>
 
+          {reset && (
+            <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+              Contraseña actualizada. Ya puedes entrar.
+            </p>
+          )}
           {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              Correo o contraseña incorrectos, o tu cuenta aún no está aprobada.
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+            >
+              Datos incorrectos, cuenta sin aprobar, código de verificación
+              erróneo o demasiados intentos (espera 15 minutos).
             </p>
           )}
 
@@ -48,6 +61,7 @@ export default async function LoginPage({
               type="email"
               placeholder="Correo"
               required
+              autoComplete="username"
               className={input}
             />
             <input
@@ -55,11 +69,26 @@ export default async function LoginPage({
               type="password"
               placeholder="Contraseña"
               required
+              autoComplete="current-password"
+              className={input}
+            />
+            <input
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={12}
+              placeholder="Código de verificación (si lo tienes activado)"
               className={input}
             />
             <button className={`${btnPrimary} w-full`}>Entrar</button>
           </form>
 
+          <Link
+            href="/forgot-password"
+            className="block text-center text-sm text-slate-600 hover:underline"
+          >
+            ¿Has olvidado tu contraseña?
+          </Link>
           <Link
             href="/register"
             className="block text-center text-sm text-indigo-600 hover:underline"

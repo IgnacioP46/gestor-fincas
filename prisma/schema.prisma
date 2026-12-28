@@ -36,24 +36,31 @@ enum DocCategory {
   CONTRACT
   LAW
   INCIDENT
+  NOTICE
   OTHER
 }
 
 model User {
-  id                String     @id @default(cuid())
-  email             String     @unique
-  passwordHash      String
-  role              Role       @default(OWNER)
-  status            UserStatus @default(PENDING)
-  ownerId           String?    @unique
-  owner             Owner?     @relation(fields: [ownerId], references: [id])
-  requestedUnitId   String?
-  requestedUnit     Unit?      @relation("RequestedUnit", fields: [requestedUnitId], references: [id], onDelete: SetNull)
-  documents         Document[]
-  createdAt         DateTime   @default(now())
-  reportedIncidents Incident[] @relation("ReportedIncidents")
-  adminTasks AdminTask[] @relation("AdminTasks")
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  passwordHash       String
+  role               Role                @default(OWNER)
+  status             UserStatus          @default(PENDING)
+  ownerId            String?             @unique
+  owner              Owner?              @relation(fields: [ownerId], references: [id])
+  requestedUnitId    String?
+  requestedUnit      Unit?               @relation("RequestedUnit", fields: [requestedUnitId], references: [id], onDelete: SetNull)
+  documents          Document[]
+  createdAt          DateTime            @default(now())
+  reportedIncidents  Incident[]          @relation("ReportedIncidents")
+  adminTasks         AdminTask[]         @relation("AdminTasks")
   adminNotifications AdminNotification[] @relation("AdminNotifications")
+  passwordResets     PasswordReset[]
+  sessionVersion     Int                 @default(0) // sube al cambiar la contraseña y cierra las demás sesiones
+  totpSecretEnc  String? // secreto de la doble verificación (cifrado)
+  totpEnabled    Boolean  @default(false)
+  totpLastStep   Int      @default(0) // evita reutilizar un mismo código
+  recoveryHashes String[] // códigos de emergencia (solo su huella)
 }
 
 model Community {
@@ -81,6 +88,9 @@ model Community {
   surveys Survey[]
   employees Employee[]
   quotes Quote[]
+  bankReturns   BankReturn[]
+  returnColumns ReturnColumn[]
+  contacts Contact[]
 }
 
 model Unit {
@@ -99,6 +109,7 @@ model Unit {
   incidents     Incident[]
   receipts Receipt[]
   @@unique([communityId, floor, door])
+  bankReturns BankReturn[]
 }
 
 model Owner {
@@ -106,7 +117,7 @@ model Owner {
   code            String      @unique // ID de propietario
   firstName       String
   lastName        String
-  dni             String
+    dni             String? // cifrado en la app; puede faltar mientras se completan los datos
   email           String?
   phone           String?
   iban            String? // cifrar en la app
@@ -117,6 +128,7 @@ model Owner {
   surveyResponses SurveyResponse[]
   portalSeen PortalSeen[]
   sharedQuotes Quote[] @relation("QuoteOwners")
+  bankReturns BankReturn[]
 }
 
 model Tenant {
@@ -677,3 +689,136 @@ model QuoteDocument {
   storagePath  String
   createdAt    DateTime @default(now())
 }
+
+// Recibo devuelto por el banco (impagado) de una comunidad
+model BankReturn {
+  id          String     @id @default(cuid())
+  communityId String
+  community   Community  @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  ownerId     String?
+  owner       Owner?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  unitId      String?
+  unit        Unit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  date        DateTime // fecha de la devolución
+  amountCents Int // importe del recibo devuelto
+  feeCents    Int        @default(0) // gastos de la devolución (el total = importe + gastos)
+  concept     String?
+  debtorName  String? // nombre o piso tal como viene en el recibo / Excel
+  area        String? // zona: garaje, locales...
+  reason      String? // motivo, p. ej. "AM04 · Falta de fondos"
+  status      String     @default("PENDING") // PENDING (rojo) | CLAIMED (amarillo) | COLLECTED (verde)
+  visibility  String     @default("ADMIN") // ADMIN | OWNER | UNIT
+  notes       String?
+  extra       Json? // valores de las columnas personalizadas { idColumna: valor }
+  docName     String? // recibo del banco (cifrado en storage/returns)
+  docMime     String?
+  docPath     String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([communityId, date])
+}
+
+// Columna personalizada que la administración añade a la tabla de una comunidad
+model ReturnColumn {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  label       String
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([communityId])
+}
+
+// Contacto de la agenda (general si no tiene comunidad)
+model Contact {
+  id          String     @id @default(cuid())
+  communityId String?
+  community   Community? @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  category    String     @default("Otros")
+  name        String // empresa, entidad o persona
+  person      String? // persona de contacto
+  phones      String[] // una línea por teléfono, con etiqueta opcional: "900 400 272 · Averías"
+  emails      String[]
+  address     String?
+  reference   String? // nº de cliente, contrato, abonado, póliza...
+  notes       String?
+  secretEnc   String? // cuenta bancaria, usuarios, claves, PIN (cifrado)
+  isPrivate   Boolean    @default(false) // solo el creador y los super admin
+  createdById String?
+  searchText  String     @default("") // texto normalizado para el buscador (nunca incluye datos reservados)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([communityId])
+  @@index([category])
+  @@index([name])
+}
+
+// Contador de intentos para bloquear abusos (login, recuperar contraseña…)
+model RateLimit {
+  key         String    @id // p. ej. "login:email:ana@x.com" o "reset:ip:1.2.3.4"
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+}
+
+// Enlaces de recuperar contraseña (solo se guarda el hash del token)
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Registro de seguridad: quién hizo qué y desde dónde
+model AuditLog {
+  id     String   @id @default(cuid())
+  at     DateTime @default(now())
+  userId String?
+  email  String?
+  action String // LOGIN_OK, LOGIN_FAIL, LOGIN_LOCKED, PASSWORD_RESET_REQUEST, PASSWORD_RESET_DONE…
+  target String?
+  detail String?
+  ip     String?
+
+  @@index([at])
+  @@index([userId])
+  @@index([action])
+}
+
+// Archivo marcado para borrarse por caducidad (aviso de 30 días)
+model RetentionMark {
+  id       String   @id @default(cuid())
+  kind     String // DOC | INSPECTION_DOC | QUOTE_DOC
+  refId    String
+  name     String // nombre del archivo
+  place    String? // comunidad / origen
+  reason   String
+  noticeAt DateTime @default(now())
+  purgeAt  DateTime
+  keep     Boolean  @default(false) // true = "Conservar"
+
+  @@unique([kind, refId])
+  @@index([purgeAt])
+}
+
+
+
+
+
+probar en terminal 
+npx tsc --noEmit
+npm run lint
+npm run build
+npm audit
+
+git. add .
+git commit -m "" 
+git push  

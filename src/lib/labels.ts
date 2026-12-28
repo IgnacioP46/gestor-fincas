@@ -5,6 +5,7 @@ export const CATEGORIES = [
   "CONTRACT",
   "LAW",
   "INCIDENT",
+  "NOTICE",
   "OTHER",
 ] as const;
 export const VISIBILITIES = ["ADMIN_ONLY", "UNIT", "COMMUNITY"] as const;
@@ -16,6 +17,7 @@ export const CATEGORY_LABELS: Record<(typeof CATEGORIES)[number], string> = {
   CONTRACT: "Contratos",
   LAW: "Leyes",
   INCIDENT: "Averías",
+  NOTICE: "Convocatorias y poderes",
   OTHER: "Otros",
 };
 

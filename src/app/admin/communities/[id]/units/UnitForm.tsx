@@ -35,7 +35,7 @@ function Field({
   className?: string;
 }) {
   return (
-    <label className={`space-y-1 ${className}`}>
+    <label className={`min-w-0 space-y-1 ${className}`}>
       <span className="text-sm">{label}</span>
       <input
         name={name}
@@ -59,11 +59,15 @@ export default function UnitForm({
   owners?: { id: string; label: string }[];
 }) {
   return (
-    <form action={action} className="bg-white p-6 rounded-xl shadow space-y-6">
-      <fieldset className="grid grid-cols-3 gap-4">
+    <form
+      action={action}
+      className="bg-white p-4 sm:p-6 rounded-xl shadow space-y-6"
+    >
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <legend className="font-medium mb-2">Piso</legend>
         <Field label="Planta" name="floor" d={defaults} required />
-        <Field label="Puerta" name="door" d={defaults} required />
+        {/* La puerta puede ir vacía (locales, pisos sin letra) */}
+        <Field label="Puerta (opcional)" name="door" d={defaults} />
         <Field
           label="Coeficiente (%)"
           name="coefficient"
@@ -72,13 +76,14 @@ export default function UnitForm({
         />
       </fieldset>
 
-      <fieldset className="grid grid-cols-2 gap-4">
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="font-medium mb-2">Propietario</legend>
-        <label className="space-y-1 col-span-2">
+        <label className="space-y-1 sm:col-span-2">
           <span className="text-sm">
             Elige un propietario existente (si ya tiene otro piso) o crea uno
             nuevo. Si eliges uno distinto del actual, los datos de abajo se
-            ignoran.
+            ignoran. Solo nombre y apellidos son obligatorios: el resto se puede
+            completar más adelante.
           </span>
           <select
             name="ownerId"
@@ -95,13 +100,13 @@ export default function UnitForm({
         </label>
         <Field label="Nombre" name="firstName" d={defaults} />
         <Field label="Apellidos" name="lastName" d={defaults} />
-        <Field label="DNI" name="dni" d={defaults} />
+        <Field label="DNI (opcional)" name="dni" d={defaults} />
         <Field label="Teléfono" name="phone" d={defaults} />
         <Field label="Email" name="email" d={defaults} />
-        <Field label="IBAN" name="iban" d={defaults} />
+        <Field label="IBAN (opcional)" name="iban" d={defaults} />
       </fieldset>
 
-      <fieldset className="grid grid-cols-2 gap-4">
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="font-medium mb-2">
           Inquilino (dejar vacío si no hay)
         </legend>
@@ -113,7 +118,7 @@ export default function UnitForm({
           label="Email"
           name="tenantEmail"
           d={defaults}
-          className="col-span-2"
+          className="sm:col-span-2"
         />
       </fieldset>
 

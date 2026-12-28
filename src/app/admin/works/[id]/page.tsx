@@ -12,7 +12,6 @@ import {
   WORK_FLAG_DOT,
   WORK_STATUS_LABELS,
   WORK_STATUS_PILL,
-  formatEuros,
   centsToInput,
 } from "@/lib/work-labels";
 import {

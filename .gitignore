@@ -42,5 +42,11 @@ next-env.d.ts
 
 /src/generated/prisma
 
-
+# archivos cifrados de la aplicación
 /storage
+
+# copias de seguridad y volcados (nunca al repositorio)
+/backups
+*.dump
+*.enc
+*.sql

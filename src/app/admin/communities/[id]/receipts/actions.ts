@@ -71,7 +71,7 @@ export async function uploadReceipts(communityId: string, formData: FormData) {
     redirect(`${base}?error=${encodeURIComponent(m)}`);
 
   const meta = await resolveMeta(communityId, Object.fromEntries(formData));
-  if ("error" in meta) return fail(meta.error);
+  if ("error" in meta) return fail(meta.error ?? "Datos no válidos");
 
   const raw = formData
     .getAll("files")
@@ -218,7 +218,7 @@ export async function saveReceipt(
     redirect(`${base}?error=${encodeURIComponent(m)}`);
 
   const meta = await resolveMeta(communityId, Object.fromEntries(formData));
-  if ("error" in meta) return fail(meta.error);
+  if ("error" in meta) return fail(meta.error ?? "Datos no válidos");
 
   let json: unknown;
   try {
