@@ -2,8 +2,9 @@
 // Parte de servidor del módulo de obras: carpeta de documentos cifrados y qué comunidades ve un propietario.
 import path from "path";
 import { prisma } from "@/lib/prisma";
+import { STORAGE_ROOT } from "@/lib/storage-root";
 
-export const WORK_DIR = path.join(process.cwd(), "storage", "works");
+export const WORK_DIR = path.join(STORAGE_ROOT, "works");
 
 // path.basename evita que un nombre manipulado salga de la carpeta
 export function workFilePath(storagePath: string) {

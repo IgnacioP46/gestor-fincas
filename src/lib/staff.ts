@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { encryptBuffer } from "@/lib/crypto";
 import { dayKey, todayKey } from "@/lib/surveys";
 import { formatEuros } from "@/lib/work-labels";
+import { STORAGE_ROOT } from "@/lib/storage-root";
 
 // ---------- Tipos de ausencia ----------
 export type AbsenceType = "VACATION" | "PERSONAL" | "SICK";
@@ -83,7 +84,7 @@ export function isValidIban(iban: string) {
 }
 
 // ---------- Archivos cifrados ----------
-export const STAFF_DIR = path.join(process.cwd(), "storage", "staff");
+export const STAFF_DIR = path.join(STORAGE_ROOT, "returns");
 export const staffFilePath = (storagePath: string) =>
   path.join(STAFF_DIR, path.basename(storagePath));
 
@@ -174,12 +175,21 @@ export async function writeFiles(
 }
 
 // ---------- Contratos laborales ----------
-export const SALARY_PERIOD_LABELS = { MONTHLY: "al mes", ANNUAL: "al año" } as const;
+export const SALARY_PERIOD_LABELS = {
+  MONTHLY: "al mes",
+  ANNUAL: "al año",
+} as const;
 
 /** Texto del sueldo con su equivalencia: "1.400,00 € al mes bruto · 14 pagas · 19.600,00 €/año". */
-export function salarySummary(c: { salaryCents: number | null; salaryPeriod: string; payments: number; gross: boolean }) {
+export function salarySummary(c: {
+  salaryCents: number | null;
+  salaryPeriod: string;
+  payments: number;
+  gross: boolean;
+}) {
   if (c.salaryCents == null) return "Sueldo sin indicar";
-  const annual = c.salaryPeriod === "ANNUAL" ? c.salaryCents : c.salaryCents * c.payments;
+  const annual =
+    c.salaryPeriod === "ANNUAL" ? c.salaryCents : c.salaryCents * c.payments;
   const gn = c.gross ? "bruto" : "neto";
   if (c.salaryPeriod === "ANNUAL") {
     return `${formatEuros(c.salaryCents)} al año ${gn} · ≈ ${formatEuros(Math.round(annual / 12))}/mes en 12 pagas`;

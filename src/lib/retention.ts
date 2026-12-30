@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { filePathFor } from "@/lib/storage";
 import { audit } from "@/lib/audit";
 import { sendSecurityMail } from "@/lib/security-mail";
+import { STORAGE_ROOT } from "@/lib/storage-root";
 
 const DAY = 86_400_000;
 export const NOTICE_DAYS = 30;
@@ -166,7 +167,7 @@ async function removeFile(kind: Kind, storagePath: string): Promise<boolean> {
       return true;
     }
     const mod = kind === "INSPECTION_DOC" ? "inspections" : "quotes";
-    const root = path.resolve(process.cwd(), "storage", mod);
+    const root = path.resolve(STORAGE_ROOT, mod);
     const target = path.resolve(root, path.basename(storagePath));
     if (!target.startsWith(root + path.sep)) return false; // nunca salir de la carpeta
     await unlink(target);

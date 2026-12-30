@@ -32,9 +32,9 @@ export default function RegisterForm({
       <input
         name="password"
         type="password"
-        placeholder="Contraseña (mínimo 8 caracteres)"
+        placeholder="Contraseña (mínimo 10 caracteres)"
         required
-        minLength={8}
+        minLength={10}
         className={input}
       />
 

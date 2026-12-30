@@ -6,8 +6,9 @@ import { mkdir, writeFile, unlink } from "fs/promises";
 import type { Prisma } from "@prisma/client";
 import { encryptBuffer } from "@/lib/crypto";
 import type { PreparedFile, StoredFile } from "@/lib/staff";
+import { STORAGE_ROOT } from "@/lib/storage-root";
 
-export const QUOTE_DIR = path.join(process.cwd(), "storage", "quotes");
+export const QUOTE_DIR = path.join(STORAGE_ROOT, "quotes");
 export const quoteFilePath = (storagePath: string) =>
   path.join(QUOTE_DIR, path.basename(storagePath));
 

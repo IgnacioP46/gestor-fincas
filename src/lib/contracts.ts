@@ -3,11 +3,12 @@
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { daysUntil } from "@/lib/inspections";
+import { STORAGE_ROOT } from "@/lib/storage-root";
 
 // Se avisa cuando faltan estos días o menos para que termine el contrato
 export const CONTRACT_ALERT_DAYS = 30;
 
-export const CONTRACT_DIR = path.join(process.cwd(), "storage", "contracts");
+export const CONTRACT_DIR = path.join(STORAGE_ROOT, "contracts");
 
 // path.basename evita que un nombre manipulado salga de la carpeta
 export function contractFilePath(storagePath: string) {

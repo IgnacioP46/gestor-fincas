@@ -50,3 +50,10 @@ next-env.d.ts
 *.dump
 *.enc
 *.sql
+playwright-report/
+test-results/
+
+informe-e2e/
+informe-e2e.zip
+
+.test-storage/

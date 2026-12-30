@@ -4,7 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { blockedFor, hit } from "@/lib/rate-limit";
 import { generate, cloudEnabled } from "@/lib/ai/llm";
-import { DRAFT_TYPES, DRAFT_SYSTEM, buildDraftPrompt } from "@/lib/ai/drafts";
+import {
+  DRAFT_TYPES,
+  DRAFT_SYSTEM,
+  buildDraftPrompt,
+  fillPlaceholders,
+} from "@/lib/ai/drafts";
 
 export const maxDuration = 120;
 
@@ -80,11 +85,12 @@ export async function POST(req: Request) {
   }).format(new Date());
 
   try {
-    const text = await generate(
+    const raw = await generate(
       DRAFT_SYSTEM,
       buildDraftPrompt(t, fields, community.name, cloud, today),
       { sensitivity: cloud ? "public" : "private", maxTokens: 2000 },
     );
+    const text = fillPlaceholders(raw, t, fields, community.name, cloud);
     return Response.json({ text, cloud });
   } catch (e) {
     console.error("Error de IA (borrador):", e);

@@ -812,13 +812,3 @@ model RetentionMark {
 
 
 
-
-probar en terminal 
-npx tsc --noEmit
-npm run lint
-npm run build
-npm audit
-
-git. add .
-git commit -m "" 
-git push  

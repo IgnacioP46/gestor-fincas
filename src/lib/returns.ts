@@ -8,8 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { encryptBuffer } from "@/lib/crypto";
 import { unitLabel } from "@/lib/units";
 import type { PreparedFile, StoredFile } from "@/lib/staff";
+import { STORAGE_ROOT } from "@/lib/storage-root";
 
-export const RETURN_DIR = path.join(process.cwd(), "storage", "returns");
+export const RETURN_DIR = path.join(STORAGE_ROOT, "contracts");
 export const returnFilePath = (storagePath: string) =>
   path.join(RETURN_DIR, path.basename(storagePath));
 
