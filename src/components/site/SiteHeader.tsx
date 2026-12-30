@@ -8,6 +8,7 @@ import { SITE } from "@/lib/site";
 const LINKS = [
   { href: "/", label: "Inicio" },
   { href: "/servicios", label: "Servicios" },
+  { href: "/#tarifas", label: "Tarifas" },
   { href: "/administrador-fincas-chamberi", label: "Chamberí" },
   { href: "/contacto", label: "Contacto" },
 ];

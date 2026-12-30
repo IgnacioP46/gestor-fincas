@@ -52,6 +52,7 @@ export default defineConfig({
       ADMIN_COPY_EMAIL: "",
       AI_CLOUD: "false",
       STORAGE_ROOT: STORAGE_TEST,
+      SUPER_ADMIN_EMAILS: "super-e2e@test.local,super2-e2e@test.local",
     },
   },
 });
