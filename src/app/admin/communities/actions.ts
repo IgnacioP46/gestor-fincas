@@ -5,13 +5,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/guards";
+import { texto, codigoPrisma } from "@/lib/validation";
 
 const communitySchema = z.object({
-  code: z.string().trim().min(1, "Código obligatorio").max(30),
-  name: z.string().trim().min(1, "Nombre obligatorio").max(120),
-  cif: z.string().trim().toUpperCase().min(8, "CIF/NIF no válido").max(12),
-  street: z.string().trim().min(1, "Calle obligatoria"),
-  number: z.string().trim().min(1, "Número obligatorio"),
+  code: texto("Código", 30),
+  name: texto("Nombre", 120),
+  cif: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(
+      /^[A-Z0-9-]{8,12}$/,
+      "CIF/NIF no válido (de 8 a 12 letras o números)",
+    ),
+  street: texto("Calle", 120),
+  number: texto("Número", 10),
   postalCode: z
     .string()
     .trim()
@@ -27,24 +35,21 @@ export async function createCommunity(formData: FormData) {
     redirect(`/admin/communities/new?error=${encodeURIComponent(msg)}`);
   }
 
+  let id = "";
   try {
     const c = await prisma.community.create({ data: parsed.data });
-    revalidatePath("/admin/communities");
-    redirect(`/admin/communities/${c.id}`);
+    id = c.id;
   } catch (e: unknown) {
     // P2002 = valor único repetido (código o CIF)
-    if (
-      typeof e === "object" &&
-      e &&
-      "code" in e &&
-      (e as { code: string }).code === "P2002"
-    ) {
+    if (codigoPrisma(e) === "P2002") {
       redirect(
         `/admin/communities/new?error=${encodeURIComponent("Ya existe una comunidad con ese código o CIF")}`,
       );
     }
-    throw e; // incluye el redirect correcto, que también es una excepción
+    throw e;
   }
+  revalidatePath("/admin/communities");
+  redirect(`/admin/communities/${id}`); // fuera del try: redirect lanza una excepción interna
 }
 
 export async function updateCommunity(id: string, formData: FormData) {
@@ -59,16 +64,13 @@ export async function updateCommunity(id: string, formData: FormData) {
   try {
     await prisma.community.update({ where: { id }, data: parsed.data });
   } catch (e: unknown) {
-    if (
-      typeof e === "object" &&
-      e &&
-      "code" in e &&
-      (e as { code: string }).code === "P2002"
-    ) {
+    const c = codigoPrisma(e);
+    if (c === "P2002") {
       redirect(
         `/admin/communities/${id}?error=${encodeURIComponent("Código o CIF ya en uso")}`,
       );
     }
+    if (c === "P2025") redirect("/admin/communities"); // ya no existe
     throw e;
   }
   revalidatePath(`/admin/communities/${id}`);
@@ -77,8 +79,12 @@ export async function updateCommunity(id: string, formData: FormData) {
 
 export async function deleteCommunity(id: string) {
   await requireAdmin();
-  // Borra también sus pisos y documentos (onDelete: Cascade)
-  await prisma.community.delete({ where: { id } });
+  try {
+    // Borra también sus pisos y documentos (onDelete: Cascade)
+    await prisma.community.delete({ where: { id } });
+  } catch (e: unknown) {
+    if (codigoPrisma(e) !== "P2025") throw e; // si ya no existe, seguimos
+  }
   revalidatePath("/admin/communities");
   redirect("/admin/communities");
 }
